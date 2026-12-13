@@ -1597,8 +1597,7 @@ async function salvarAssinaturaEmpresa() {
     if (firestoreSistemaRef) {
       await firestoreSistemaRef.set({ 
         assinaturaBase64: imgComprimida,
-        assinaturaEmpresa: tracos // Salva os traços para edição posterior se necessário
-      }, { merge: true });
+assinaturaEmpresa: JSON.stringify(tracos) // Salva os traços em texto      }, { merge: true });
       
       // Atualiza o cache local
       localStorage.setItem('jmaia_assinatura_compartilhada', imgComprimida);
