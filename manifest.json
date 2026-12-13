@@ -1,10 +1,11 @@
 {
-  "name": "JMAIA Instalação Elétrica",
-  "short_name": "JMAIA Elétrica",
-  "start_url": "/",
+  "name": "JMAIA Elétrica",
+  "short_name": "JMAIA",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "theme_color": "#f59e0b",
   "icons": [
     {
       "src": "icone.png",
