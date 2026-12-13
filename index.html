@@ -1520,14 +1520,99 @@
     redesenharCanvasAssinaturaEmpresa();
   }
 
-  function salvarAssinaturaEmpresa() {
-    var tracos = normalizarTracosAssinaturaEmpresa(desenhosAssinaturaEmpresa);
-    if (!tracos.length) {
-      alert('Desenhe sua assinatura antes de salvar.');
-      return;
-    }
-    persistirAssinaturaEmpresa(tracos);
+  // 1. Configuração dos eventos para suavidade no toque e PC
+function configurarCanvasAssinaturaEmpresa() {
+  var canvas = document.getElementById('canvasAssinaturaEmpresa');
+  if (!canvas) return;
+
+  if (!eventosCanvasAssinaturaEmpresaConfigurados) {
+    canvas.addEventListener('pointerdown', function(e) {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      // Inicia um novo traço
+      desenhosAssinaturaEmpresa.push([pontoAssinaturaEmpresa(e, canvas)]);
+      redesenharCanvasAssinaturaEmpresa();
+    });
+
+    canvas.addEventListener('pointermove', function(e) {
+      if (!canvas.hasPointerCapture(e.pointerId)) return;
+      e.preventDefault();
+      // Adiciona pontos ao último traço
+      var ponto = pontoAssinaturaEmpresa(e, canvas);
+      desenhosAssinaturaEmpresa[desenhosAssinaturaEmpresa.length - 1].push(ponto);
+      redesenharCanvasAssinaturaEmpresa();
+    });
+
+    canvas.addEventListener('pointerup', function(e) {
+      canvas.releasePointerCapture(e.pointerId);
+    });
+
+    eventosCanvasAssinaturaEmpresaConfigurados = true;
   }
+  redimensionarCanvasAssinaturaEmpresa();
+}
+
+// 2. Função de Salvamento com Compressão e Gravação no Firebase
+async function salvarAssinaturaEmpresa() {
+  var tracos = normalizarTracosAssinaturaEmpresa(desenhosAssinaturaEmpresa);
+  
+  if (!tracos.length) {
+    alert('Desenhe sua assinatura antes de salvar.');
+    return;
+  }
+
+  try {
+    // Cria um canvas oculto de 400x100 para compressão
+    var tempCanvas = document.createElement('canvas');
+    var ctx = tempCanvas.getContext('2d');
+    tempCanvas.width = 400;
+    tempCanvas.height = 100;
+
+    // Fundo Branco (Obrigatório para JPEG não ficar preto)
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+
+    // Estilo do traço
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#000000';
+
+    // Desenha os traços baseados nas coordenadas normalizadas (0 a 1)
+    tracos.forEach(function(traco) {
+      if (traco.length < 2) return;
+      ctx.beginPath();
+      ctx.moveTo(traco[0].x * tempCanvas.width, traco[0].y * tempCanvas.height);
+      for (var i = 1; i < traco.length; i++) {
+        ctx.lineTo(traco[i].x * tempCanvas.width, traco[i].y * tempCanvas.height);
+      }
+      ctx.stroke();
+    });
+
+    // Comprime para JPEG (qualidade 0.7 = 70%)
+    var imgComprimida = tempCanvas.toDataURL('image/jpeg', 0.7);
+
+    // Grava imediatamente no Firebase (firestoreSistemaRef já deve estar definido)
+    if (firestoreSistemaRef) {
+      await firestoreSistemaRef.set({ 
+        assinaturaBase64: imgComprimida,
+        assinaturaEmpresa: tracos // Salva os traços para edição posterior se necessário
+      }, { merge: true });
+      
+      // Atualiza o cache local
+      localStorage.setItem('jmaia_assinatura_compartilhada', imgComprimida);
+      
+      alert("Assinatura salva com sucesso!");
+    } else {
+      throw new Error("Erro de conexão com o Banco de Dados.");
+    }
+
+  } catch (erro) {
+    console.error('Erro ao salvar assinatura:', erro);
+    alert('Erro ao salvar: ' + erro.message);
+  }
+}
 
   function removerAssinaturaEmpresa() {
     if (!normalizarTracosAssinaturaEmpresa(db.assinaturaEmpresa).length) {
