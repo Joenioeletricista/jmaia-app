@@ -1183,6 +1183,7 @@
     measurementId: "G-97VPTFKRCG"
   };
   let eventosCanvasAssinaturaEmpresaConfigurados = false;
+  let ponteiroAssinaturaAtivo = null;
   let editandoId = null;
   let editandoOrcId = null;
   let editandoAgendaId = null;
@@ -1196,32 +1197,48 @@
   let calculadoraOperador = null;
   let calculadoraNovoValor = false;
 
-  window.onload = function() {
-    carregarDB();
-    atualizarStatusDB();
-    verificarLembreteBkp();
-    renderCli();
-    renderEst();
-    atualizarSelectsOrc();
-    renderHist();
-    renderFinanceiro();
-    renderAgenda();
-    atualizarSelectAgendaCli();
-    document.getElementById('finData').value = new Date().toISOString().slice(0, 10);
-    var elAgData = document.getElementById('agData');
-    if (elAgData) elAgData.value = new Date().toISOString().slice(0, 10);
-    document.getElementById('rtData').value = new Date().toISOString().slice(0, 10);
-    atualizarClientesRelatorio();
-    carregarChaveGemini();
-    renderRelatoriosTecnicos();
-    document.getElementById('tab-cli').onclick = function() { aba('cli', this); };
-    document.getElementById('tab-est').onclick = function() { aba('est', this); };
-    inicializarAssinaturaEmpresa();
-  };
+  function inicializarAplicacao() {
+    try {
+      document.getElementById('finData').value = new Date().toISOString().slice(0, 10);
+      var elAgData = document.getElementById('agData');
+      if (elAgData) elAgData.value = new Date().toISOString().slice(0, 10);
+      document.getElementById('rtData').value = new Date().toISOString().slice(0, 10);
+      carregarChaveGemini();
+      renderCli();
+      renderEst();
+      atualizarSelectsOrc();
+      renderHist();
+      renderFinanceiro();
+      renderAgenda();
+      atualizarSelectAgendaCli();
+      atualizarClientesRelatorio();
+      renderRelatoriosTecnicos();
+      inicializarAssinaturaEmpresa();
+    } catch (erro) {
+      console.error('Erro ao inicializar interface:', erro);
+      var statusInicial = document.getElementById('statusDB');
+      if (statusInicial) statusInicial.innerText = '⚠️ Erro ao abrir módulos do sistema';
+    } finally {
+      carregarDB();
+      atualizarStatusDB();
+      verificarLembreteBkp();
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', inicializarAplicacao);
+  } else {
+    inicializarAplicacao();
+  }
 
   function carregarDB() {
     try {
-      firebase.initializeApp(firebaseConfig);
+      if (typeof firebase === 'undefined') {
+        var statusSemFirebase = document.getElementById('statusDB');
+        if (statusSemFirebase) statusSemFirebase.innerText = '⚠️ SDK do Firebase não carregou';
+        return;
+      }
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
       firestoreDB = firebase.firestore();
       firestoreSistemaRef = firestoreDB.collection('sistema').doc('principal');
 
@@ -1274,7 +1291,9 @@
     if (!Array.isArray(db.financeiro)) db.financeiro = [];
     if (!Array.isArray(db.agenda)) db.agenda = [];
     if (!Array.isArray(db.relatoriosTecnicos)) db.relatoriosTecnicos = [];
-    if (!Array.isArray(db.assinaturaEmpresa)) db.assinaturaEmpresa = [];
+    db.assinaturaEmpresa = serializarTracosAssinaturaEmpresa(
+      normalizarTracosAssinaturaEmpresa(db.assinaturaEmpresa)
+    );
     if (typeof db.ultimoBackup !== 'number') db.ultimoBackup = null;
     return db;
   }
@@ -1452,27 +1471,6 @@
     });
   }
 
-  function configurarCanvasAssinaturaEmpresa() {
-    var canvas = document.getElementById('canvasAssinaturaEmpresa');
-    if (!canvas) return;
-    if (!eventosCanvasAssinaturaEmpresaConfigurados) {
-      canvas.addEventListener('pointerdown', function(evento) {
-        evento.preventDefault();
-        canvas.setPointerCapture(evento.pointerId);
-        desenhosAssinaturaEmpresa.push([pontoAssinaturaEmpresa(evento, canvas)]);
-        redesenharCanvasAssinaturaEmpresa();
-      });
-      canvas.addEventListener('pointermove', function(evento) {
-        if (!(evento.buttons & 1) || !desenhosAssinaturaEmpresa.length) return;
-        evento.preventDefault();
-        desenhosAssinaturaEmpresa[desenhosAssinaturaEmpresa.length - 1].push(pontoAssinaturaEmpresa(evento, canvas));
-        redesenharCanvasAssinaturaEmpresa();
-      });
-      eventosCanvasAssinaturaEmpresaConfigurados = true;
-    }
-    redimensionarCanvasAssinaturaEmpresa();
-  }
-
   function pontoAssinaturaEmpresa(evento, canvas) {
     var retangulo = canvas.getBoundingClientRect();
     return {
@@ -1520,38 +1518,47 @@
     redesenharCanvasAssinaturaEmpresa();
   }
 
-  // 1. Configuração dos eventos para suavidade no toque e PC
-function configurarCanvasAssinaturaEmpresa() {
-  var canvas = document.getElementById('canvasAssinaturaEmpresa');
-  if (!canvas) return;
+  function configurarCanvasAssinaturaEmpresa() {
+    var canvas = document.getElementById('canvasAssinaturaEmpresa');
+    if (!canvas) return;
 
-  if (!eventosCanvasAssinaturaEmpresaConfigurados) {
-    canvas.addEventListener('pointerdown', function(e) {
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
-      e.preventDefault();
-      canvas.setPointerCapture(e.pointerId);
-      // Inicia um novo traço
-      desenhosAssinaturaEmpresa.push([pontoAssinaturaEmpresa(e, canvas)]);
-      redesenharCanvasAssinaturaEmpresa();
-    });
+    if (!eventosCanvasAssinaturaEmpresaConfigurados) {
+      canvas.addEventListener('pointerdown', function(evento) {
+        if (evento.pointerType === 'mouse' && evento.button !== 0) return;
+        evento.preventDefault();
+        ponteiroAssinaturaAtivo = evento.pointerId;
+        try {
+          if (canvas.setPointerCapture) canvas.setPointerCapture(evento.pointerId);
+        } catch (erroCaptura) {}
+        desenhosAssinaturaEmpresa.push([pontoAssinaturaEmpresa(evento, canvas)]);
+        redesenharCanvasAssinaturaEmpresa();
+      });
 
-    canvas.addEventListener('pointermove', function(e) {
-      if (!canvas.hasPointerCapture(e.pointerId)) return;
-      e.preventDefault();
-      // Adiciona pontos ao último traço
-      var ponto = pontoAssinaturaEmpresa(e, canvas);
-      desenhosAssinaturaEmpresa[desenhosAssinaturaEmpresa.length - 1].push(ponto);
-      redesenharCanvasAssinaturaEmpresa();
-    });
+      canvas.addEventListener('pointermove', function(evento) {
+        if (ponteiroAssinaturaAtivo !== evento.pointerId || !desenhosAssinaturaEmpresa.length) return;
+        evento.preventDefault();
+        var traco = desenhosAssinaturaEmpresa[desenhosAssinaturaEmpresa.length - 1];
+        if (traco) traco.push(pontoAssinaturaEmpresa(evento, canvas));
+        redesenharCanvasAssinaturaEmpresa();
+      });
 
-    canvas.addEventListener('pointerup', function(e) {
-      canvas.releasePointerCapture(e.pointerId);
-    });
+      canvas.addEventListener('pointerup', function(evento) {
+        if (ponteiroAssinaturaAtivo === evento.pointerId) ponteiroAssinaturaAtivo = null;
+        if (canvas.hasPointerCapture && canvas.hasPointerCapture(evento.pointerId)) {
+          canvas.releasePointerCapture(evento.pointerId);
+        }
+      });
 
-    eventosCanvasAssinaturaEmpresaConfigurados = true;
+      canvas.addEventListener('pointercancel', function(evento) {
+        if (ponteiroAssinaturaAtivo === evento.pointerId) ponteiroAssinaturaAtivo = null;
+        if (canvas.hasPointerCapture && canvas.hasPointerCapture(evento.pointerId)) {
+          canvas.releasePointerCapture(evento.pointerId);
+        }
+      });
+      eventosCanvasAssinaturaEmpresaConfigurados = true;
+    }
+    redimensionarCanvasAssinaturaEmpresa();
   }
-  redimensionarCanvasAssinaturaEmpresa();
-}
 
 // 2. Função de Salvamento com Compressão e Gravação no Firebase
 async function salvarAssinaturaEmpresa() {
@@ -1597,11 +1604,17 @@ async function salvarAssinaturaEmpresa() {
     if (firestoreSistemaRef) {
       await firestoreSistemaRef.set({ 
         assinaturaBase64: imgComprimida,
-assinaturaEmpresa: JSON.stringify(tracos) // Salva os traços em texto      }, { merge: true });
-      
-      // Atualiza o cache local
-      localStorage.setItem('jmaia_assinatura_compartilhada', imgComprimida);
-      
+        assinaturaEmpresa: serializarTracosAssinaturaEmpresa(tracos)
+      }, { merge: true });
+
+      db.assinaturaEmpresa = serializarTracosAssinaturaEmpresa(tracos);
+      db.assinaturaBase64 = imgComprimida;
+      try {
+        localStorage.setItem('jmaia_assinatura_compartilhada', imgComprimida);
+      } catch (erroLocal) {
+        console.warn('Assinatura salva na nuvem, mas não pôde ser armazenada no cache local:', erroLocal);
+      }
+      atualizarStatusAssinaturaEmpresa();
       alert("Assinatura salva com sucesso!");
     } else {
       throw new Error("Erro de conexão com o Banco de Dados.");
@@ -1626,7 +1639,11 @@ assinaturaEmpresa: JSON.stringify(tracos) // Salva os traços em texto      }, {
   }
 
   function persistirAssinaturaEmpresa(tracos) {
-    db.assinaturaEmpresa = tracos;
+    db.assinaturaEmpresa = serializarTracosAssinaturaEmpresa(tracos);
+    if (!tracos.length) db.assinaturaBase64 = '';
+    try {
+      if (!tracos.length) localStorage.removeItem('jmaia_assinatura_compartilhada');
+    } catch (erroLocal) {}
     salvarDB();
     atualizarStatusDB();
     atualizarStatusAssinaturaEmpresa();
@@ -1645,6 +1662,9 @@ assinaturaEmpresa: JSON.stringify(tracos) // Salva os traços em texto      }, {
   function normalizarTracosAssinaturaEmpresa(tracos) {
     if (!Array.isArray(tracos)) return [];
     return tracos.map(function(traco) {
+      if (traco && !Array.isArray(traco) && Array.isArray(traco.pontos)) {
+        traco = traco.pontos;
+      }
       if (!Array.isArray(traco)) return [];
       return traco.filter(function(ponto) {
         return ponto && isFinite(Number(ponto.x)) && isFinite(Number(ponto.y));
@@ -1656,6 +1676,16 @@ assinaturaEmpresa: JSON.stringify(tracos) // Salva os traços em texto      }, {
       });
     }).filter(function(traco) {
       return traco.length > 1;
+    });
+  }
+
+  function serializarTracosAssinaturaEmpresa(tracos) {
+    return normalizarTracosAssinaturaEmpresa(tracos).map(function(traco) {
+      return {
+        pontos: traco.map(function(ponto) {
+          return { x: ponto.x, y: ponto.y };
+        })
+      };
     });
   }
 
@@ -4145,7 +4175,9 @@ async function dispararWhatsApp(orc) {
     alert('Texto copiado para a área de transferência!');
   }
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js');
+  navigator.serviceWorker.register('sw.js?v=9', { updateViaCache: 'none' }).catch(function(erro) {
+    console.warn('Não foi possível atualizar o Service Worker:', erro);
+  });
 }
 </script>
 <script>
