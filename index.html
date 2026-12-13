@@ -26,10 +26,11 @@
   .margem-material { margin: 12px 0; padding: 12px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; }
   .margem-material-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .margem-material-cabecalho strong { color: #e2e8f0; font-size: 14px; }
-  .switch-margem { position: relative; width: 48px; height: 26px; border: 0; border-radius: 20px; background: #475569; cursor: pointer; transition: background 0.2s ease; }
-  .switch-margem::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #f8fafc; transition: left 0.2s ease; }
+  .switch-margem { position: relative; flex: 0 0 52px; width: 52px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 999px; background: #cbd5e1; cursor: pointer; transition: background 0.2s ease; }
+  .switch-margem::before { content: ''; position: absolute; top: -10px; right: 0; bottom: -10px; left: 0; }
+  .switch-margem::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform 0.2s ease; }
   .switch-margem.ativo { background: #f59e0b; }
-  .switch-margem.ativo::after { left: 25px; background: #0f172a; }
+  .switch-margem.ativo::after { transform: translateX(24px); }
   .margem-tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 10px; }
   .margem-tipo { padding: 10px 6px; border: 1px solid #475569; border-radius: 6px; background: #1e293b; color: #cbd5e1; font-weight: bold; cursor: pointer; }
   .margem-tipo.selecionado { background: #f59e0b; color: #0f172a; border-color: #fbbf24; }
@@ -37,6 +38,23 @@
   .margem-label { display: block; margin: 8px 0 6px; color: #e2e8f0; font-size: 13px; font-weight: bold; }
   .margem-resumo { text-align: center; line-height: 1.8; font-size: 14px; }
   .margem-resumo strong { font-size: 15px; }
+  .foto-material-campo { margin: 10px 0; }
+  .foto-material-campo label { display: block; margin-bottom: 6px; font-weight: bold; color: #475569; }
+  .foto-material-previa { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .foto-material-previa[hidden] { display: none; }
+  .foto-material-previa img, .material-miniatura { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; }
+  .material-info { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; min-width: 0; }
+  .material-info > div { min-width: 0; overflow-wrap: anywhere; }
+  .material-miniatura { position: relative; flex: 0 0 64px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: #e2e8f0; color: #475569; font-size: 24px; overflow: hidden; }
+  .material-miniatura.sem-foto { border: 2px dashed #94a3b8; }
+  button.material-miniatura { cursor: pointer; }
+  .material-miniatura img { width: 100%; height: 100%; object-fit: cover; }
+  .material-miniatura-icone { position: absolute; right: 2px; bottom: 2px; padding: 2px; border-radius: 5px; background: rgba(255, 255, 255, 0.9); font-size: 14px; line-height: 1; }
+  .sem-foto .material-miniatura-icone { position: static; background: transparent; font-size: 24px; }
+  .material-ampliar { min-height: 44px; padding: 4px 0; border: 0; background: transparent; color: #1d4ed8; font-size: 13px; font-weight: bold; text-decoration: underline; cursor: pointer; }
+  #modalFotoMaterial { width: min(92vw, 480px); max-width: 92vw; max-height: 90vh; padding: 16px; border: 0; border-radius: 16px; background: #fff; color: #1e293b; text-align: center; }
+  #modalFotoMaterial::backdrop { background: rgba(15, 23, 42, 0.75); }
+  #modalFotoMaterial img { display: block; max-width: 100%; max-height: 65vh; margin: 0 auto 12px; border-radius: 10px; object-fit: contain; }
   .documento-cliente { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; width: 100%; margin-bottom: 10px; }
   .documento-cliente select,
   .documento-cliente input { margin: 0; min-width: 0; height: 40px; }
@@ -913,6 +931,87 @@
       grid-template-columns: 1fr;
     }
   }
+  #lCli .item, #lEst .item, #lOrc .item, #lHist .item,
+  #lAg .item, #listaRelatoriosTecnicos .item, #lFin .mov-fin {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .acoes-cli, .acoes-lista {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+  }
+  .item .acoes-cli > button, .item .acoes-lista > button,
+  .mov-fin .acoes-lista > button, #lOrc .item > button {
+    flex: 1 1 105px;
+    width: auto;
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 4px 6px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.15;
+    font-weight: bold;
+  }
+  #lEst .acoes-lista > button { flex-basis: 0; }
+  #lOrc .item > button { flex: none; width: 100%; }
+  .card .btn-p, .card .btn-pdf, .card .btn-v, .card .btn-w, .card .btn-cancel,
+  #sec-orc .card .btn-p, #sec-orc .card .btn-pdf,
+  #sec-orc .card .btn-w, #sec-orc .card .btn-cancel {
+    width: 100%;
+    min-height: 48px;
+    height: auto;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: bold;
+  }
+  .card .btn-pdf, .card .btn-v, .card .btn-w, .card .btn-cancel { margin-top: 10px; }
+  #sec-orc > .card:first-child, #sec-orc > .card:last-child {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #sec-orc > .card:last-child .btn-p, #sec-orc > .card:last-child .btn-pdf,
+  #sec-orc > .card:last-child .btn-w, #sec-orc > .card:last-child .btn-cancel {
+    min-height: 48px;
+    margin: 0;
+    font-size: 16px;
+  }
+  .relatorio-acoes, .assinatura-empresa .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .app [style*="color:#cbd5e1"], .app [style*="color:#94a3b8"],
+  .app [style*="color:#64748b"], .app [style*="color:#475569"],
+  #lCli .dados-secundarios-cliente, #lAg .dados-agenda,
+  #descModalBkp, #modalBkp p {
+    color: #475569 !important;
+  }
+  #lAg .dados-agenda:first-child { color: #1e293b !important; }
+  .dados-secundarios, .mov-fin small, .obs-box, .resumo-box span,
+  .painel-inicio-botao small, .calendario-semana span,
+  .grafico-coluna-item strong, .grafico-coluna-legenda, .linha-total-orc {
+    color: #475569;
+  }
+  .grafico-colunas { background: #f8fafc; border-color: #e2e8f0; }
+  .grafico-coluna-base { background: #e2e8f0; border-color: #cbd5e1; }
+  .margem-material, .relatorio-cliente-info { background: #f8fafc; color: #475569; }
+  .margem-material-cabecalho strong { color: #1e293b; }
+  .margem-label { color: #475569; }
+  #mValorMaterial { color: #1e293b !important; }
+  #mValorLucro { color: #b45309 !important; }
+  #mValorTotal { color: #047857 !important; }
+  @media (max-width: 520px) {
+    input::placeholder, textarea::placeholder { color: #475569; opacity: 1; }
+  }
   @media print {
     body { background: #fff !important; color: #000 !important; padding: 0 !important; margin: 0 !important; display: block !important; }
     .app { display: none !important; }
@@ -1048,6 +1147,14 @@
         <span>R$</span>
         <input type="number" step="0.01" id="mPreco" placeholder="Preço unitário" oninput="atualizarResumoMargemMaterial()">
       </div>
+      <div class="foto-material-campo">
+        <label for="mFoto">Adicionar Foto do Material</label>
+        <input type="file" id="mFoto" accept="image/*" onchange="selecionarFotoMaterial(event)">
+        <div class="foto-material-previa" id="mFotoPrevia" hidden>
+          <img id="mFotoImagem" alt="Pré-visualização da foto do material">
+          <button type="button" class="btn-bkp" onclick="definirFotoMaterial('')">Remover foto</button>
+        </div>
+      </div>
       <div class="margem-material">
         <div class="margem-material-cabecalho">
           <strong>Habilitar margem de lucro</strong>
@@ -1068,7 +1175,7 @@
           <div>Total: <strong id="mValorTotal" style="color:#10b981;">R$ 0,00</strong></div>
         </div>
       </div>
-      <button type="button" class="btn-p" onclick="addMat()">Salvar no Estoque</button>
+      <button type="button" class="btn-p" id="btnSalvarMaterial" onclick="addMat()">Salvar no Estoque</button>
     </div>
     <div class="card">
       <h2>Estoque Atual (<span id="nEst">0</span>)</h2>
@@ -1076,6 +1183,11 @@
       <div id="lEst"></div>
     </div>
   </div>
+
+  <dialog id="modalFotoMaterial" aria-label="Foto do material">
+    <img id="fotoMaterialAmpliada" alt="Foto ampliada do material">
+    <button type="button" class="btn-bkp" onclick="fecharFotoMaterial()">Fechar</button>
+  </dialog>
 
   <div id="sec-orc" class="secao">
     <div class="card">
@@ -2102,24 +2214,32 @@ async function salvarAssinaturaEmpresa() {
   }
 
   function comprimirFotoRelatorio(arquivo) {
+    return comprimirImagem(arquivo, 1024).then(function(dataUrl) {
+      return { nome: arquivo.name, tipo: 'image/jpeg', dataUrl: dataUrl };
+    });
+  }
+
+  function comprimirImagem(arquivo, tamanhoMaximo) {
     return new Promise(function(resolve, reject) {
       var leitor = new FileReader();
       leitor.onload = function(evento) {
         var imagem = new Image();
         imagem.onload = function() {
-          var largura = imagem.naturalWidth;
-          var altura = imagem.naturalHeight;
-          var fator = Math.min(1, 1024 / Math.max(largura, altura));
-          var canvas = document.createElement('canvas');
-          canvas.width = Math.round(largura * fator);
-          canvas.height = Math.round(altura * fator);
-          var contexto = canvas.getContext('2d');
-          contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
-          resolve({
-            nome: arquivo.name,
-            tipo: 'image/jpeg',
-            dataUrl: canvas.toDataURL('image/jpeg', 0.7)
-          });
+          try {
+            var largura = imagem.naturalWidth;
+            var altura = imagem.naturalHeight;
+            if (!largura || !altura) throw new Error('Imagem sem dimensões válidas');
+            var fator = Math.min(1, tamanhoMaximo / Math.max(largura, altura));
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(largura * fator));
+            canvas.height = Math.max(1, Math.round(altura * fator));
+            var contexto = canvas.getContext('2d');
+            if (!contexto) throw new Error('Canvas indisponível');
+            contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.7));
+          } catch (erro) {
+            reject(erro);
+          }
         };
         imagem.onerror = function() { reject(new Error('Imagem inválida')); };
         imagem.src = evento.target.result;
@@ -2954,6 +3074,92 @@ async function salvarAssinaturaEmpresa() {
   }
 
 var editMatId = null;
+var fotoMaterial = '';
+var processamentoFotoMaterial = 0;
+var processamentoFotosEstoque = new Map();
+
+function definirFotoMaterial(foto) {
+  processamentoFotoMaterial++;
+  fotoMaterial = foto || '';
+  document.getElementById('mFoto').value = '';
+  document.getElementById('btnSalvarMaterial').disabled = false;
+  document.getElementById('mFotoPrevia').hidden = !fotoMaterial;
+  var imagem = document.getElementById('mFotoImagem');
+  if (fotoMaterial) imagem.src = fotoMaterial;
+  else imagem.removeAttribute('src');
+}
+
+function selecionarFotoMaterial(evento) {
+  var arquivo = evento.target.files[0];
+  if (!arquivo) return;
+  var processamento = ++processamentoFotoMaterial;
+  document.getElementById('btnSalvarMaterial').disabled = true;
+  comprimirImagem(arquivo, 250).then(function(dataUrl) {
+    if (processamento !== processamentoFotoMaterial) return;
+    definirFotoMaterial(dataUrl);
+  }).catch(function(erro) {
+    if (processamento !== processamentoFotoMaterial) return;
+    evento.target.value = '';
+    document.getElementById('btnSalvarMaterial').disabled = false;
+    console.error('Erro ao processar foto do material:', erro);
+    alert('Não foi possível processar a foto. Selecione uma imagem válida.');
+  });
+}
+
+function selecionarFotoEstoque(evento, id) {
+  var arquivo = evento.target.files[0];
+  if (!arquivo) return;
+  evento.target.value = '';
+  if (!firestoreSistemaRef) {
+    alert('Não foi possível salvar a foto: o Firebase ainda não está conectado.');
+    return;
+  }
+  var material = db.estoque.find(function(item) { return item.id === id; });
+  if (!material) {
+    alert('O material não está mais disponível no estoque.');
+    return;
+  }
+  var fotoAnterior = material.foto || '';
+  var processamento = (processamentoFotosEstoque.get(id) || 0) + 1;
+  processamentoFotosEstoque.set(id, processamento);
+  comprimirImagem(arquivo, 250).then(function(dataUrl) {
+    if (processamentoFotosEstoque.get(id) !== processamento) return;
+    var atual = db.estoque.find(function(item) { return item.id === id; });
+    if (!atual) {
+      alert('O material não está mais disponível no estoque.');
+      return;
+    }
+    if ((atual.foto || '') !== fotoAnterior) {
+      alert('A foto deste material foi alterada durante o processamento. Selecione a imagem novamente.');
+      return;
+    }
+    atual.foto = dataUrl;
+    if (editMatId === id && fotoMaterial === fotoAnterior && !document.getElementById('btnSalvarMaterial').disabled) {
+      definirFotoMaterial(dataUrl);
+    }
+    salvarDB();
+    renderEst();
+  }, function(erro) {
+    if (processamentoFotosEstoque.get(id) !== processamento) return;
+    console.error('Erro ao processar foto do material:', erro);
+    alert('Não foi possível processar a foto. Selecione uma imagem válida.');
+  });
+}
+
+function abrirFotoMaterial(foto, nome) {
+  var imagem = document.getElementById('fotoMaterialAmpliada');
+  imagem.src = foto;
+  imagem.alt = 'Foto ampliada de ' + nome;
+  var modal = document.getElementById('modalFotoMaterial');
+  if (typeof modal.showModal === 'function') modal.showModal();
+  else modal.setAttribute('open', '');
+}
+
+function fecharFotoMaterial() {
+  var modal = document.getElementById('modalFotoMaterial');
+  if (typeof modal.close === 'function') modal.close();
+  else modal.removeAttribute('open');
+}
 
 function formatarMoedaMaterial(valor) {
   return 'R$ ' + (Number(valor) || 0).toFixed(2).replace('.', ',');
@@ -3034,11 +3240,13 @@ function editarMat(id) {
   document.getElementById('mQtd').value = m.qtd;
   document.getElementById('mUnid').value = m.unid || 'un';
   document.getElementById('mPreco').value = m.preco || '';
+  definirFotoMaterial(m.foto || '');
   definirMargemMaterial(m.margemAtiva === true, m.margemTipo || 'percentual', m.margemValor || 0);
   document.getElementById('mNome').focus();
 }
 
 function addMat() {
+  if (document.getElementById('btnSalvarMaterial').disabled) return;
   var nome = document.getElementById('mNome').value.trim().toUpperCase();
   var qtd = parseFloat(document.getElementById('mQtd').value) || 0;
   var unid = document.getElementById('mUnid').value.trim() || 'un';
@@ -3062,6 +3270,7 @@ function addMat() {
       m.margemTipo = margemTipo;
       m.margemValor = margemValor;
       m.precoVenda = dadosMargem.total;
+      m.foto = fotoMaterial;
     }
     editMatId = null;
   } else {
@@ -3074,13 +3283,15 @@ function addMat() {
       margemAtiva: margemAtiva,
       margemTipo: margemTipo,
       margemValor: margemValor,
-      precoVenda: dadosMargem.total
+      precoVenda: dadosMargem.total,
+      foto: fotoMaterial
     });
   }
   document.getElementById('mNome').value = '';
   document.getElementById('mQtd').value = '';
   document.getElementById('mUnid').value = 'un';
   document.getElementById('mPreco').value = '';
+  definirFotoMaterial('');
   definirMargemMaterial(false, 'percentual', 0);
   salvarDB();
   renderEst();
@@ -3117,10 +3328,45 @@ function addMat() {
       var precoExibido = precoVendaMaterial(m);
       div.innerHTML = '<div><strong>' + m.nome.toUpperCase() + '</strong> ' + (baixo ? '<span class="badge av-ruim">Estoque Baixo</span>' : '') +
         '<div style="font-size:13px; color:#cbd5e1; margin-top:4px;">Qtd: <strong>' + m.qtd + ' ' + m.unid + '</strong> | Valor Unit.: <strong>R$ ' + precoExibido.toFixed(2).replace('.', ',') + '</strong></div></div>' +
-        '<div style="display:flex; gap:5px; align-items:center;">' +
+        '<div class="acoes-lista">' +
         '<button type="button" class="btn-q" onclick="altQtd(' + m.id + ', -1)">-</button>' +
         '<button type="button" class="btn-q" onclick="altQtd(' + m.id + ', 1)">+</button>' +
         '<button type="button" class="btn-edit" onclick="editarMat(' + m.id + ')">Editar</button>' +'<button type="button" class="btn-del" onclick="excluirMat(' + m.id + ')">X</button></div>';
+      var info = document.createElement('div');
+      info.className = 'material-info';
+      div.insertBefore(info, div.firstChild);
+      var miniatura = document.createElement('button');
+      miniatura.type = 'button';
+      miniatura.className = 'material-miniatura' + (m.foto ? '' : ' sem-foto');
+      miniatura.setAttribute('aria-label', (m.foto ? 'Alterar foto de ' : 'Adicionar foto de ') + m.nome);
+      var seletorFoto = document.createElement('input');
+      seletorFoto.type = 'file';
+      seletorFoto.accept = 'image/*';
+      seletorFoto.hidden = true;
+      seletorFoto.addEventListener('change', function(evento) { selecionarFotoEstoque(evento, m.id); });
+      miniatura.addEventListener('click', function() { seletorFoto.click(); });
+      if (m.foto) {
+        var imagem = document.createElement('img');
+        imagem.src = m.foto;
+        imagem.alt = '';
+        miniatura.appendChild(imagem);
+      }
+      var icone = document.createElement('span');
+      icone.className = 'material-miniatura-icone';
+      icone.setAttribute('aria-hidden', 'true');
+      icone.textContent = '📷';
+      miniatura.appendChild(icone);
+      info.appendChild(miniatura);
+      info.appendChild(seletorFoto);
+      if (m.foto) {
+        var ampliar = document.createElement('button');
+        ampliar.type = 'button';
+        ampliar.className = 'material-ampliar';
+        ampliar.textContent = 'Ampliar foto';
+        ampliar.addEventListener('click', function() { abrirFotoMaterial(m.foto, m.nome); });
+        info.nextElementSibling.appendChild(ampliar);
+      }
+      info.appendChild(info.nextElementSibling);
       lista.appendChild(div);
     });
   }
@@ -3197,7 +3443,7 @@ function addMat() {
     nome.textContent = 'Item ' + String(numero).padStart(2, '0') + ' - ' + titulo;
     var info = document.createElement('div');
     info.style.fontSize = '13px';
-    info.style.color = '#475569';
+    info.className = 'dados-secundarios';
     info.textContent = detalhe;
     conteudo.appendChild(nome);
     conteudo.appendChild(info);
@@ -3649,11 +3895,11 @@ function addMat() {
         '<strong>' + (despesa ? '↘️ ' : '↗️ ') + m.descricao + '</strong>' +
         '<small>📅 ' + (m.dataOrcamento ? 'Orçamento: ' + m.dataOrcamento : dataFormatada) + '</small>' +
         '</div>' +
-        '<div style="text-align:right;">' +
         '<div class="' + (despesa ? 'valor-despesa' : 'valor-entrada') + '">' + (despesa ? '- ' : '+ ') + formatarMoedaFinanceiro(m.valor) + '</div>' +
-        (!despesa && m.orcamentoId ? '<button type="button" class="btn-edit" style="margin-top:6px;margin-right:4px;background:#047857;" onclick="gerarReciboPorId(' + m.orcamentoId + ')">Recibo</button>' : '') +
-        (!despesa && m.orcamentoId ? '<button type="button" class="btn-edit" style="margin-top:6px;margin-right:4px;background:#16a34a;" onclick="enviarReciboWhatsAppPorId(' + m.orcamentoId + ')">📲 Enviar recibo</button>' : '') +
-        '<button type="button" class="btn-del" style="margin-top:6px;" onclick="excluirMovimentacao(' + m.id + ')">Excluir</button>' +
+        '<div class="acoes-lista">' +
+        (!despesa && m.orcamentoId ? '<button type="button" class="btn-edit" style="background:#047857;" onclick="gerarReciboPorId(' + m.orcamentoId + ')">Recibo</button>' : '') +
+        (!despesa && m.orcamentoId ? '<button type="button" class="btn-edit" style="background:#16a34a;" onclick="enviarReciboWhatsAppPorId(' + m.orcamentoId + ')">📲 Enviar recibo</button>' : '') +
+        '<button type="button" class="btn-del" onclick="excluirMovimentacao(' + m.id + ')">Excluir</button>' +
         '</div>';
       lista.appendChild(div);
     });
@@ -4221,14 +4467,28 @@ async function dispararWhatsApp(orc) {
     var nomeArquivo = 'Orcamento_' + numeroOrcamento + '_' + nomeCliente + '.pdf';
     var arquivoPDF = new File([pdfBlob], nomeArquivo, { type: 'application/pdf' });
 
-    if (navigator.canShare && navigator.canShare({ files: [arquivoPDF] })) {
-      await navigator.share({
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [arquivoPDF] })) {
+      var nomeParaMensagem = String(orc.cliNome || '').trim();
+      var dadosCompartilhamento = {
         files: [arquivoPDF],
-        title: 'Orçamento JMAIA Instalação Elétrica',
-        text: 'Olá ' + orc.cliNome + '! Segue em anexo o seu orçamento em PDF.'
-      });
+        title: nomeArquivo,
+        text: (nomeParaMensagem ? 'Olá ' + nomeParaMensagem + '! ' : '') + 'Segue o orçamento conforme solicitado.'
+      };
+      if (!navigator.canShare(dadosCompartilhamento)) {
+        dadosCompartilhamento = { files: [arquivoPDF] };
+      }
+      await navigator.share(dadosCompartilhamento);
       return;
     }
+
+    var url = URL.createObjectURL(pdfBlob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = nomeArquivo;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 2500);
 
     var telefone = String(orc.cliTel || '').replace(/\D/g, '');
     if (telefone) {
@@ -4240,8 +4500,9 @@ async function dispararWhatsApp(orc) {
       window.open('https://wa.me/?text=' + encodeURIComponent(mensagemSemTelefone), '_blank');
     }
 
-    alert('O PDF foi baixado. No WhatsApp, selecione o PDF que foi baixado e envie no anexo.');
+    alert('O download do PDF foi iniciado. No WhatsApp, selecione o arquivo baixado e envie como anexo.');
   } catch (err) {
+    if (err.name === 'AbortError') return;
     console.error('Erro ao gerar PDF:', err);
     alert('Não foi possível gerar ou compartilhar o PDF: ' + err.message);
   }
@@ -4549,7 +4810,6 @@ async function dispararWhatsApp(orc) {
       }
       if (endereco) {
         html += '<div class="dados-agenda" style="font-size:12px; margin-bottom:3px;">📍 Localização: <a class="link-localizacao-agenda" href="' + urlMaps + '" target="_blank" rel="noopener noreferrer">' + enderecoSeguro + '</a></div>';
-        html += '<button type="button" class="link-rota-agenda" style="border:none;cursor:pointer;background:#16a34a;" onclick="enviarRotaAgenda(' + a.id + ')">📲 Confirmar agendamento</button>';
       }
       if (a.obs) {
         html += '<div class="obs-box">💬 ' + a.obs + '</div>';
@@ -4557,6 +4817,7 @@ async function dispararWhatsApp(orc) {
       html += '</div>';
 
       html += '<div class="acoes-cli">' +
+        (endereco ? '<button type="button" class="link-rota-agenda" style="border:none;cursor:pointer;background:#16a34a;" onclick="enviarRotaAgenda(' + a.id + ')">📲 Confirmar agendamento</button>' : '') +
         '<button type="button" class="btn-edit" onclick="editarAgenda(' + a.id + ')">Editar</button>' +
         '<button type="button" class="btn-del" onclick="excluirAgenda(' + a.id + ')">Excluir</button>' +
         '</div>';
