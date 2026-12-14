@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0f172a">
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
 <style>
   a[href*="netlify.com"], [data-netlify-badge], #netlify-badge { display: none !important; visibility: hidden !important; opacity: 0 !important; }
   * { box-sizing: border-box; font-family: Arial, sans-serif; }
@@ -167,6 +168,22 @@
   #sec-hist .filtros-hist-rolagem { overflow-x: auto; }
   #sec-hist .filtros-hist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: max-content; min-width: 100%; }
   #sec-hist .btn-filtro { display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+  #sec-ag .filtros-agenda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; box-sizing: border-box; }
+  #sec-ag .filtros-agenda .btn-filtro {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 0 12px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  #sec-ag .filtros-agenda .btn-filtro:last-child { grid-column: span 2; }
   .financeiro-grid { display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; gap: 10px; align-items: stretch; margin-bottom: 12px; }
   .financeiro-grid .resumo-box { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 12px 8px; text-align: center; }
   .financeiro-grid .resumo-box strong { max-width: 100%; overflow-wrap: anywhere; }
@@ -631,6 +648,13 @@
     font-weight: bold;
     text-decoration: underline;
   }
+  #lAg .dados-agenda.destaque-agenda {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+    margin-bottom: 6px;
+    overflow-wrap: anywhere;
+  }
   .obs-box { background: #d1d5db; color: #1f2937; border-left-color: #6b7280; }
   .resumo-box span, .resumo-box strong { color: #1f2937; }
   .btn-filtro { color: #1f2937; }
@@ -995,6 +1019,10 @@
   }
   #lAg .acoes-cli > a.rota-maps { background: #1d4ed8 !important; color: #fff !important; border: 1px solid #1e40af !important; }
   #lAg .acoes-cli > a.rota-waze { background: #036985 !important; color: #fff !important; border: 1px solid #07526b !important; }
+  #listaRelatoriosTecnicos .relatorio-historico-acoes { display: flex; flex-wrap: nowrap; gap: 10px; margin-top: 12px; width: 100%; }
+  #listaRelatoriosTecnicos .relatorio-historico-acoes > button { flex: 1 1 0; }
+  #listaRelatoriosTecnicos .reabrir-relatorio { background: #2563eb !important; color: #fff !important; border: 0 !important; font-weight: 700; }
+  #listaRelatoriosTecnicos .excluir-relatorio { background: #dc2626 !important; color: #fff !important; border: 0 !important; font-weight: 700; }
   #lEst .acoes-lista > button { flex-basis: 0; }
   @media (max-width: 520px) {
     #lEst .item { align-items: center; text-align: center; }
@@ -1140,6 +1168,8 @@
   #sec-inicio > .card h2 { color: #fff !important; border-bottom-color: #3a424d; }
   #sec-orc > .card:first-child { overflow: visible; }
   @media (min-width: 769px) {
+    #sec-ag .filtros-agenda { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    #sec-ag .filtros-agenda .btn-filtro:last-child { grid-column: auto; }
     .tabs { display: flex; justify-content: center; }
     .tabs > .tab-btn:not(#tab-inicio) { display: none; }
     #tab-inicio {
@@ -1689,7 +1719,7 @@
     </div>
     <div class="card">
       <h2>Compromissos Agendados (<span id="nAg">0</span>)</h2>
-      <div class="filtros-hist" style="margin-bottom:10px;">
+      <div class="filtros-hist filtros-agenda">
         <button type="button" class="btn-filtro ativo" onclick="filtrarAgenda('Todos', this)">📋 Todos</button>
         <button type="button" class="btn-filtro" onclick="filtrarAgenda('Agendado', this)">🟡 Agendado</button>
         <button type="button" class="btn-filtro" onclick="filtrarAgenda('Em Andamento', this)">🟣 Em Andamento</button>
@@ -2231,19 +2261,18 @@
   function pontoAssinaturaEmpresa(evento, canvas) {
     var retangulo = canvas.getBoundingClientRect();
     return {
-      x: Math.max(0, Math.min(1, (evento.clientX - retangulo.left) / retangulo.width)),
-      y: Math.max(0, Math.min(1, (evento.clientY - retangulo.top) / retangulo.height))
+      x: Math.max(0, Math.min(1, (evento.clientX - retangulo.left - canvas.clientLeft) / canvas.clientWidth)),
+      y: Math.max(0, Math.min(1, (evento.clientY - retangulo.top - canvas.clientTop) / canvas.clientHeight))
     };
   }
 
   function redimensionarCanvasAssinaturaEmpresa() {
     var canvas = document.getElementById('canvasAssinaturaEmpresa');
     if (!canvas || document.getElementById('conteudoAssinaturaEmpresa').hidden) return;
-    var escala = window.devicePixelRatio || 1;
-    canvas.width = Math.round(canvas.clientWidth * escala);
-    canvas.height = Math.round(canvas.clientHeight * escala);
+    canvas.width = canvas.clientWidth;
+    canvas.height = canvas.clientHeight;
     var contexto = canvas.getContext('2d');
-    contexto.setTransform(escala, 0, 0, escala, 0, 0);
+    contexto.setTransform(1, 0, 0, 1, 0, 0);
     contexto.lineWidth = 2;
     contexto.lineCap = 'round';
     contexto.lineJoin = 'round';
@@ -2317,7 +2346,6 @@
     redimensionarCanvasAssinaturaEmpresa();
   }
 
-// 2. Função de Salvamento com Compressão e Gravação no Firebase
 async function salvarAssinaturaEmpresa() {
   var tracos = normalizarTracosAssinaturaEmpresa(desenhosAssinaturaEmpresa);
   
@@ -2327,47 +2355,25 @@ async function salvarAssinaturaEmpresa() {
   }
 
   try {
-    // Cria um canvas oculto de 400x100 para compressão
-    var tempCanvas = document.createElement('canvas');
-    var ctx = tempCanvas.getContext('2d');
-    tempCanvas.width = 400;
-    tempCanvas.height = 100;
-
-    // Fundo Branco (Obrigatório para JPEG não ficar preto)
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
-
-    // Estilo do traço
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#000000';
-
-    // Desenha os traços baseados nas coordenadas normalizadas (0 a 1)
-    tracos.forEach(function(traco) {
-      if (traco.length < 2) return;
-      ctx.beginPath();
-      ctx.moveTo(traco[0].x * tempCanvas.width, traco[0].y * tempCanvas.height);
-      for (var i = 1; i < traco.length; i++) {
-        ctx.lineTo(traco[i].x * tempCanvas.width, traco[i].y * tempCanvas.height);
-      }
-      ctx.stroke();
-    });
-
-    // Comprime para JPEG (qualidade 0.7 = 70%)
-    var imgComprimida = tempCanvas.toDataURL('image/jpeg', 0.7);
-
-    // Grava imediatamente no Firebase (firestoreSistemaRef já deve estar definido)
+    var canvas = document.getElementById('canvasAssinaturaEmpresa');
+    if (!canvas || !canvas.clientWidth || !canvas.clientHeight) {
+      throw new Error('Abra o campo de assinatura antes de salvar.');
+    }
+    redimensionarCanvasAssinaturaEmpresa();
+    var imagemAssinatura = canvas.toDataURL('image/png');
+    if (!imagemAssinatura.startsWith('data:image/png;base64,')) {
+      throw new Error('Não foi possível gerar a imagem da assinatura.');
+    }
     if (firestoreSistemaRef) {
       await firestoreSistemaRef.set({ 
-        assinaturaBase64: imgComprimida,
+        assinaturaBase64: imagemAssinatura,
         assinaturaEmpresa: serializarTracosAssinaturaEmpresa(tracos)
       }, { merge: true });
 
       db.assinaturaEmpresa = serializarTracosAssinaturaEmpresa(tracos);
-      db.assinaturaBase64 = imgComprimida;
+      db.assinaturaBase64 = imagemAssinatura;
       try {
-        localStorage.setItem('jmaia_assinatura_compartilhada', imgComprimida);
+        localStorage.setItem('jmaia_assinatura_compartilhada', imagemAssinatura);
       } catch (erroLocal) {
         console.warn('Assinatura salva na nuvem, mas não pôde ser armazenada no cache local:', erroLocal);
       }
@@ -2456,6 +2462,54 @@ async function salvarAssinaturaEmpresa() {
       return '<path d="M ' + pontos[0] + ' L ' + pontos.slice(1).join(' L ') + '"/>';
     }).join('');
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 42" style="display:block;width:100%;height:42px;" aria-label="Assinatura da empresa"><g fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + caminhos + '</g></svg>';
+  }
+
+  function carregarImagemAssinatura(imagemSalva) {
+    if (!/^data:image\/(?:png|jpeg|webp);base64,/i.test(imagemSalva)) {
+      return Promise.reject(new Error('O formato da assinatura salva não é suportado.'));
+    }
+    return new Promise(function(resolve, reject) {
+      var elemento = new Image();
+      elemento.onload = function() { resolve(elemento); };
+      elemento.onerror = function() { reject(new Error('Não foi possível carregar a assinatura salva.')); };
+      elemento.src = imagemSalva;
+    });
+  }
+
+  async function obterAssinaturaRelatorio() {
+    var imagemSalva = String(db.assinaturaBase64 || '');
+    if (imagemSalva) {
+      var imagem = await carregarImagemAssinatura(imagemSalva);
+      if (/^data:image\/png;base64,/i.test(imagemSalva)) return imagemSalva;
+    }
+    var canvas = document.createElement('canvas');
+    var contexto = canvas.getContext('2d');
+    if (!contexto) throw new Error('Não foi possível preparar a imagem da assinatura.');
+    if (imagemSalva) {
+      canvas.width = imagem.naturalWidth;
+      canvas.height = imagem.naturalHeight;
+      contexto.drawImage(imagem, 0, 0);
+    } else {
+      var tracos = normalizarTracosAssinaturaEmpresa(db.assinaturaEmpresa);
+      if (!tracos.length) return '';
+      canvas.width = 480;
+      canvas.height = 84;
+      contexto.lineWidth = 4.4;
+      contexto.lineCap = 'round';
+      contexto.lineJoin = 'round';
+      contexto.strokeStyle = '#111827';
+      tracos.forEach(function(traco) {
+        contexto.beginPath();
+        contexto.moveTo(traco[0].x * canvas.width, traco[0].y * canvas.height);
+        for (var i = 1; i < traco.length; i++) {
+          contexto.lineTo(traco[i].x * canvas.width, traco[i].y * canvas.height);
+        }
+        contexto.stroke();
+      });
+    }
+    var png = canvas.toDataURL('image/png');
+    if (!png.startsWith('data:image/png;base64,')) throw new Error('Não foi possível converter a assinatura para PNG.');
+    return png;
   }
 
   function definirStatusFirebase(texto, estado) {
@@ -2548,39 +2602,127 @@ async function salvarAssinaturaEmpresa() {
     var atual = seletor.value;
     seletor.innerHTML = '<option value="">-- Selecione o Cliente --</option>';
     db.clientes.slice().sort(function(a, b) {
-      return String(a.nome || '').localeCompare(String(b.nome || ''));
+      return String(a.nome || a.razaoSocial || '').localeCompare(String(b.nome || b.razaoSocial || ''));
     }).forEach(function(cliente) {
       seletor.innerHTML += '<option value="' + cliente.id + '">' +
-        String(cliente.nome || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
+        String(cliente.nome || cliente.razaoSocial || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
         '</option>';
     });
     if (atual) seletor.value = atual;
     mostrarDadosClienteRelatorio();
   }
 
-  function mostrarDadosClienteRelatorio() {
-    var seletor = document.getElementById('rtCliente');
-    var painel = document.getElementById('rtClienteInfo');
-    if (!seletor || !painel) return;
+  function telefoneClienteRelatorio(cliente) {
+    var numero = String(cliente.tel || cliente.telefone || cliente.whatsapp || '').trim();
+    if (!numero) return '';
+    var digitos = numero.replace(/\D/g, '');
+    var ddd = String(cliente.ddd || '').replace(/\D/g, '');
+    if ((digitos.length === 8 || digitos.length === 9) && ddd) {
+      digitos = ddd + digitos;
+    }
+    var ddi = '';
+    if ((digitos.length === 12 || digitos.length === 13) && digitos.slice(0, 2) === '55') {
+      ddi = '+55 ';
+      digitos = digitos.slice(2);
+    }
+    if (digitos.length === 10 || digitos.length === 11) {
+      return ddi + '(' + digitos.slice(0, 2) + ') ' + digitos.slice(2, -4) + '-' + digitos.slice(-4);
+    }
+    return numero;
+  }
+
+  function dadosClienteRelatorio(cliente) {
+    function formatarDocumento(valor, tamanho) {
+      var texto = String(valor || '').trim();
+      var digitos = texto.replace(/\D/g, '');
+      if (digitos.length !== tamanho) return texto;
+      if (tamanho === 11) return digitos.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+      return digitos.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+    }
+
+    var cpf = String(cliente.cpf || '').trim();
+    var cnpj = String(cliente.cnpj || '').trim();
+    var documento = String(cliente.documento || '').trim();
+    var tipo = String(cliente.tipoDocumento || '').toUpperCase();
+    if (documento) {
+      var quantidade = documento.replace(/\D/g, '').length;
+      if (!cpf && (quantidade === 11 || (quantidade !== 14 && tipo === 'CPF'))) cpf = documento;
+      else if (!cnpj && (quantidade === 14 || (quantidade !== 11 && tipo === 'CNPJ'))) cnpj = documento;
+    }
+    cpf = formatarDocumento(cpf, 11);
+    cnpj = formatarDocumento(cnpj, 14);
+    var documentoTipo = cpf && cnpj ? 'CPF/CNPJ' : (cpf ? 'CPF' : (cnpj ? 'CNPJ' : (documento ? 'CPF/CNPJ' : '')));
+    var documentoFormatado = cpf && cnpj ? cpf + ' / ' + cnpj : (cpf || cnpj || documento);
+
+    var partesEndereco = [];
+    function adicionarEndereco(valor, numero) {
+      var parte = String(valor || '').trim();
+      if (!parte) return;
+      var atual = partesEndereco.join(', ').toLocaleLowerCase('pt-BR');
+      if (numero && /^\d+$/.test(parte)) {
+        var numeros = atual.match(/\d+/g) || [];
+        if (numeros.indexOf(parte) !== -1) return;
+      } else {
+        var comparacao = parte.toLocaleLowerCase('pt-BR');
+        if (comparacao.length === 2 ? atual.split(/[^a-z0-9]+/).indexOf(comparacao) !== -1 : atual.indexOf(comparacao) !== -1) return;
+      }
+      partesEndereco.push(parte);
+    }
+    adicionarEndereco(cliente.end || cliente.endereco || cliente.rua);
+    adicionarEndereco(cliente.rua);
+    adicionarEndereco(cliente.numero, true);
+    adicionarEndereco(cliente.bairro);
+    adicionarEndereco(cliente.cidade);
+    adicionarEndereco(cliente.uf || cliente.estado);
+    var cep = String(cliente.cep || '').trim();
+    if (/^\d{8}$/.test(cep)) cep = cep.replace(/^(\d{5})(\d{3})$/, '$1-$2');
+    adicionarEndereco(cep);
+
+    return {
+      nome: cliente.nome || cliente.razaoSocial || '',
+      documentoTipo: documentoTipo,
+      documento: documentoFormatado,
+      telefone: telefoneClienteRelatorio(cliente),
+      email: String(cliente.email || '').trim(),
+      endereco: partesEndereco.join(', ')
+    };
+  }
+
+  function dadosSelecionadosRelatorio() {
+    var clienteId = document.getElementById('rtCliente').value;
     var cliente = db.clientes.find(function(item) {
-      return String(item.id) === String(seletor.value);
+      return String(item.id) === String(clienteId);
     });
-    if (!cliente) {
+    return cliente ? dadosClienteRelatorio(cliente) : null;
+  }
+
+  function mostrarDadosClienteRelatorio() {
+    var painel = document.getElementById('rtClienteInfo');
+    if (!painel) return;
+    var dados = dadosSelecionadosRelatorio();
+    if (!dados) {
       painel.hidden = true;
       painel.innerHTML = '';
       return;
     }
-    var endereco = [cliente.end || '', cliente.cidade || ''].filter(function(parte) {
-      return String(parte).trim();
-    }).join(' - ');
-    var telefone = [cliente.ddd ? '(' + cliente.ddd + ')' : '', cliente.tel || ''].filter(function(parte) {
-      return String(parte).trim();
-    }).join(' ');
+    var linhas = [
+      ['Cliente / Razão Social', dados.nome || 'Não informado'],
+      [dados.documentoTipo, dados.documento],
+      ['Telefone / WhatsApp', dados.telefone || 'Não informado'],
+      ['E-mail', dados.email],
+      ['Endereço', dados.endereco || 'Não informado']
+    ];
     painel.hidden = false;
-    painel.innerHTML =
-      '<strong>Nome:</strong> ' + (cliente.nome || 'Não informado') + '<br>' +
-      '<strong>Endereço:</strong> ' + (endereco || 'Não informado') + '<br>' +
-      '<strong>Telefone:</strong> ' + (telefone || 'Não informado');
+    painel.replaceChildren();
+    linhas.forEach(function(linha) {
+      if (!linha[1]) return;
+      var item = document.createElement('div');
+      var rotulo = document.createElement('strong');
+      rotulo.textContent = linha[0] + ': ';
+      item.appendChild(rotulo);
+      item.appendChild(document.createTextNode(linha[1]));
+      painel.appendChild(item);
+    });
   }
 
   function abrirSeletorFotosRelatorio() {
@@ -2676,22 +2818,24 @@ async function salvarAssinaturaEmpresa() {
   }
 
   function formatarParecerRelatorioHTML(texto) {
-    var limpo = limparMarkdownRelatorio(texto);
-    return limpo.split(/\r?\n/).map(function(linha) {
+    return String(texto || '').split(/\r?\n/).map(function(linha) {
       var textoLinha = linha.trim();
       if (!textoLinha) return '<br>';
       var seguro = textoLinha
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-      var ehTitulo = /^(Foto\s*\d+|Resumo executivo|Resumo|Conclus(?:ão|oes)|Recomenda[cç][oõ]es|N[oã]o conformidades?|A[cç][oõ]es corretivas|Parecer t[eé]cnico)[^:]*:?$/i.test(textoLinha);
+        .replace(/>/g, '&gt;')
+        .replace(/^\s*#{1,6}\s*/, '')
+        .replace(/(\*\*|__)(.+?)\1/g, '<strong>$2</strong>')
+        .replace(/\*\*/g, '');
+      var ehTitulo = /^(Foto\s*\d+|Resumo executivo|Resumo|Conclus(?:ão|oes)|Recomenda[cç][oõ]es|N[oã]o conformidades?|A[cç][oõ]es corretivas|Parecer t[eé]cnico)[^:]*:?$/i.test(limparMarkdownRelatorio(textoLinha));
       if (ehTitulo) {
-        return '<div style="margin-top:10px;font-weight:bold;color:#0f172a;">' + seguro + '</div>';
+        return '<div style="margin-top:10px;font-weight:bold;color:#0f172a;break-inside:avoid;page-break-inside:avoid;">' + seguro + '</div>';
       }
       seguro = seguro.replace(/(^|[.!?]\s*)([A-ZÀ-Ú][^:]{2,80}:)/g, function(match, prefixo, titulo) {
         return prefixo + '<strong>' + titulo + '</strong>';
       });
-      return '<div style="margin:2px 0;">' + seguro + '</div>';
+      return '<div data-linha-parecer style="margin:2px 0;">' + seguro + '</div>';
     }).join('');
   }
 
@@ -2719,25 +2863,18 @@ async function salvarAssinaturaEmpresa() {
     campo.type = campo.type === 'password' ? 'text' : 'password';
   }
 
-  function capturarRelatorioTecnicoAtual() {
+  async function capturarRelatorioTecnicoAtual() {
     var clienteId = document.getElementById('rtCliente').value;
-    var cliente = db.clientes.find(function(item) {
-      return String(item.id) === String(clienteId);
-    });
-    var endereco = cliente ? [cliente.end || '', cliente.cidade || ''].filter(function(parte) {
-      return String(parte).trim();
-    }).join(' - ') : '';
-    var telefone = cliente ? [cliente.ddd ? '(' + cliente.ddd + ')' : '', cliente.tel || ''].filter(function(parte) {
-      return String(parte).trim();
-    }).join(' ') : '';
-    return {
+    var dados = dadosSelecionadosRelatorio() || {};
+    var relatorio = {
       id: null,
       clienteId: clienteId,
-      clienteNome: cliente ? (cliente.nome || '') : '',
-      clienteDocumentoTipo: cliente ? (cliente.tipoDocumento || '') : '',
-      clienteDocumento: cliente ? (cliente.documento || '') : '',
-      clienteEndereco: endereco,
-      clienteTelefone: telefone,
+      clienteNome: dados.nome || '',
+      clienteDocumentoTipo: dados.documentoTipo || '',
+      clienteDocumento: dados.documento || '',
+      clienteEndereco: dados.endereco || '',
+      clienteTelefone: dados.telefone || '',
+      clienteEmail: dados.email || '',
       data: document.getElementById('rtData').value,
       norma: document.getElementById('rtNorma').value,
       parecer: document.getElementById('rtParecer').value,
@@ -2745,6 +2882,8 @@ async function salvarAssinaturaEmpresa() {
         return { nome: foto.nome, tipo: foto.tipo, dataUrl: foto.dataUrl };
       })
     };
+    relatorio.assinaturaBase64 = await obterAssinaturaRelatorio();
+    return relatorio;
   }
 
   function formatarDataRelatorio(data) {
@@ -2763,32 +2902,92 @@ async function salvarAssinaturaEmpresa() {
     db.relatoriosTecnicos.forEach(function(relatorio) {
       var item = document.createElement('div');
       item.className = 'item relatorio-historico-item';
-      item.innerHTML =
-        '<div style="flex:1;">' +
-        '<strong>' + (relatorio.clienteNome || 'Cliente não informado') + '</strong>' +
-        '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">📅 ' + formatarDataRelatorio(relatorio.data) +
-        ' | ' + (relatorio.norma || 'Geral') + ' | 📷 ' + ((relatorio.fotos || []).length) + ' foto(s)</div>' +
-        '</div><div class="acoes-cli">' +
-        '<button type="button" class="btn-edit" onclick="reabrirRelatorioTecnico(' + relatorio.id + ')">Reabrir</button>' +
-        '</div>';
+      var informacoes = document.createElement('div');
+      var nome = document.createElement('strong');
+      nome.textContent = relatorio.clienteNome || 'Cliente não informado';
+      var detalhes = document.createElement('div');
+      detalhes.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:4px;';
+      detalhes.textContent = '📅 ' + formatarDataRelatorio(relatorio.data) +
+        ' | ' + (relatorio.norma || 'Geral') + ' | 📷 ' + ((relatorio.fotos || []).length) + ' foto(s)';
+      informacoes.appendChild(nome);
+      informacoes.appendChild(detalhes);
+      var acoes = document.createElement('div');
+      acoes.className = 'acoes-cli relatorio-historico-acoes';
+      var reabrir = document.createElement('button');
+      reabrir.type = 'button';
+      reabrir.className = 'btn-edit reabrir-relatorio';
+      reabrir.textContent = 'Reabrir';
+      reabrir.addEventListener('click', function() { reabrirRelatorioTecnico(relatorio.id); });
+      var excluir = document.createElement('button');
+      excluir.type = 'button';
+      excluir.className = 'btn-del excluir-relatorio';
+      excluir.textContent = 'Excluir';
+      excluir.addEventListener('click', function() { excluirRelatorioTecnico(relatorio.id); });
+      acoes.appendChild(reabrir);
+      acoes.appendChild(excluir);
+      item.appendChild(informacoes);
+      item.appendChild(acoes);
       lista.appendChild(item);
     });
   }
 
-  function reabrirRelatorioTecnico(id) {
+  async function reabrirRelatorioTecnico(id) {
     var relatorio = db.relatoriosTecnicos.find(function(item) {
       return String(item.id) === String(id);
     });
-    if (!relatorio) return;
-    document.getElementById('rtCliente').value = relatorio.clienteId || '';
-    document.getElementById('rtData').value = relatorio.data || new Date().toISOString().slice(0, 10);
-    document.getElementById('rtNorma').value = relatorio.norma || 'Geral';
-    document.getElementById('rtParecer').value = limparMarkdownRelatorio(relatorio.parecer || '');
-    fotosRelatorio = (relatorio.fotos || []).map(function(foto) {
-      return { nome: foto.nome || '', tipo: foto.tipo || 'image/jpeg', dataUrl: foto.dataUrl || '' };
-    }).filter(function(foto) { return foto.dataUrl; });
-    mostrarDadosClienteRelatorio();
-    renderFotosRelatorio();
+    if (!relatorio) {
+      alert('O relatório não foi encontrado no histórico.');
+      return;
+    }
+    if (relatorio.fotos != null && (!Array.isArray(relatorio.fotos) || relatorio.fotos.some(function(foto) { return !foto || !foto.dataUrl; }))) {
+      alert('As fotos salvas neste relatório estão inválidas. Não foi possível gerar o PDF.');
+      return;
+    }
+    var janela = window.open('about:blank', '_blank');
+    if (!janela) {
+      alert('O navegador bloqueou a visualização. Permita pop-ups e tente novamente.');
+      return;
+    }
+    var url = '';
+    try {
+      janela.opener = null;
+      janela.document.title = 'Relatório Técnico - JMAIA';
+      janela.document.body.textContent = 'Gerando PDF do relatório técnico...';
+      var dados = Object.assign({}, relatorio, { fotos: relatorio.fotos || [] });
+      if (!Object.prototype.hasOwnProperty.call(dados, 'assinaturaBase64')) {
+        dados.assinaturaBase64 = await obterAssinaturaRelatorio();
+      } else if (dados.assinaturaBase64) {
+        await carregarImagemAssinatura(dados.assinaturaBase64);
+      }
+      var pdf = await criarBlobRelatorioPDF(dados);
+      if (!pdf || !pdf.size) throw new Error('O PDF gerado está vazio.');
+      if (janela.closed) {
+        alert('A aba de visualização foi fechada antes de o PDF ficar pronto.');
+        return;
+      }
+      url = URL.createObjectURL(pdf);
+      janela.location.href = url;
+    } catch (erro) {
+      if (url) URL.revokeObjectURL(url);
+      if (!janela.closed) janela.close();
+      console.error('Erro ao abrir o relatório técnico:', erro);
+      alert('Não foi possível abrir o PDF: ' + (erro.message || erro));
+    }
+  }
+
+  function excluirRelatorioTecnico(id) {
+    if (!confirm('Deseja realmente excluir este relatório do histórico?')) return;
+    if (!firestoreSistemaRef) {
+      alert('Não é possível excluir o relatório: o Firebase não está conectado.');
+      return;
+    }
+    if (!db.relatoriosTecnicos.some(function(item) { return String(item.id) === String(id); })) {
+      alert('O relatório não foi encontrado no histórico.');
+      return;
+    }
+    db.relatoriosTecnicos = db.relatoriosTecnicos.filter(function(item) { return String(item.id) !== String(id); });
+    salvarDB();
+    renderRelatoriosTecnicos();
   }
 
   function analisarFotosRelatorio() {
@@ -2857,7 +3056,7 @@ async function salvarAssinaturaEmpresa() {
         }).join('\n').trim();
       }
       if (!texto) throw new Error('A IA não retornou texto.');
-      document.getElementById('rtParecer').value = limparMarkdownRelatorio(texto);
+      document.getElementById('rtParecer').value = texto;
     }).catch(function(erro) {
       console.error('Erro na análise Gemini:', erro);
       alert(erro && erro.message ? erro.message : String(erro));
@@ -2869,57 +3068,66 @@ async function salvarAssinaturaEmpresa() {
     });
   }
 
-  function salvarRelatorioHistorico() {
-    var clienteId = document.getElementById('rtCliente').value;
-    var cliente = db.clientes.find(function(item) {
-      return String(item.id) === String(clienteId);
-    });
-    var parecer = document.getElementById('rtParecer').value.trim();
-    if (!clienteId || !cliente) {
-      alert('Selecione o cliente do relatório.');
+  async function salvarRelatorioHistorico() {
+    if (!firestoreSistemaRef) {
+      alert('Não é possível salvar o relatório: o Firebase não está conectado.');
       return;
     }
-    if (!parecer) {
-      if (!confirm('Salvar o relatório sem o parecer técnico preenchido?')) return;
+    var relatorio;
+    try {
+      relatorio = await capturarRelatorioTecnicoAtual();
+      var parecer = relatorio.parecer.trim();
+      if (!relatorio.clienteNome) {
+        alert('Selecione o cliente do relatório.');
+        return;
+      }
+      if (!parecer && !confirm('Salvar o relatório sem o parecer técnico preenchido?')) return;
+
+      relatorio.id = Date.now();
+      relatorio.parecer = parecer;
+      relatorio.criadoEm = new Date().toISOString();
+      db.relatoriosTecnicos = db.relatoriosTecnicos || [];
+      db.relatoriosTecnicos.unshift(relatorio);
+      renderRelatoriosTecnicos();
+      await firestoreSistemaRef.set({ relatoriosTecnicos: db.relatoriosTecnicos }, { merge: true });
+      alert('Relatório técnico salvo no Firebase com sucesso!');
+    } catch (erro) {
+      if (relatorio && relatorio.id != null) {
+        db.relatoriosTecnicos = db.relatoriosTecnicos.filter(function(item) { return item.id !== relatorio.id; });
+        renderRelatoriosTecnicos();
+      }
+      console.error('Erro ao salvar relatório técnico:', erro);
+      alert('Não foi possível salvar o relatório na nuvem: ' + (erro.message || erro));
     }
-
-    var endereco = [cliente.end || '', cliente.cidade || ''].filter(function(parte) {
-      return String(parte).trim();
-    }).join(' - ');
-    var telefone = [cliente.ddd ? '(' + cliente.ddd + ')' : '', cliente.tel || ''].filter(function(parte) {
-      return String(parte).trim();
-    }).join(' ');
-    var relatorio = {
-      id: Date.now(),
-      clienteId: String(clienteId),
-      clienteNome: cliente.nome || '',
-      clienteDocumentoTipo: cliente.tipoDocumento || '',
-      clienteDocumento: cliente.documento || '',
-      clienteEndereco: endereco,
-      clienteTelefone: telefone,
-      data: document.getElementById('rtData').value,
-      norma: document.getElementById('rtNorma').value,
-      parecer: limparMarkdownRelatorio(parecer),
-      fotos: fotosRelatorio.map(function(foto) {
-        return { nome: foto.nome, tipo: foto.tipo, dataUrl: foto.dataUrl };
-      }),
-      criadoEm: new Date().toISOString()
-    };
-
-    db.relatoriosTecnicos = db.relatoriosTecnicos || [];
-    db.relatoriosTecnicos.unshift(relatorio);
-    salvarDB();
-    renderRelatoriosTecnicos();
-    alert('Relatório técnico salvo no Firebase com sucesso!');
   }
 
-  function gerarPDFRelatorio() {
-    var relatorio = capturarRelatorioTecnicoAtual();
-    if (!relatorio.clienteNome) {
-      alert('Selecione o cliente antes de gerar o PDF.');
-      return;
+  async function gerarPDFRelatorio() {
+    try {
+      var relatorio = await capturarRelatorioTecnicoAtual();
+      if (!relatorio.clienteNome) {
+        alert('Selecione o cliente antes de gerar o PDF.');
+        return;
+      }
+      var area = document.getElementById('areaImpressao');
+      area.innerHTML = montarHTMLRelatorioTecnico(relatorio);
+      await Promise.all(Array.from(area.querySelectorAll('img')).map(function(imagem) {
+        if (imagem.complete) {
+          if (!imagem.naturalWidth) throw new Error('Não foi possível carregar uma imagem do relatório.');
+          return Promise.resolve();
+        }
+        return new Promise(function(resolve, reject) {
+          imagem.addEventListener('load', resolve, { once: true });
+          imagem.addEventListener('error', function() { reject(new Error('Não foi possível carregar uma imagem do relatório.')); }, { once: true });
+        });
+      }));
+      setTimeout(function() { window.print(); }, 300);
+    } catch (erro) {
+      console.error('Erro ao preparar relatório técnico:', erro);
+      alert('Não foi possível preparar o relatório: ' + (erro.message || erro));
     }
+  }
 
+  function montarHTMLRelatorioTecnico(relatorio) {
     function esc(t) {
       return String(t == null ? '' : t)
         .replace(/&/g, '&amp;')
@@ -2930,21 +3138,20 @@ async function salvarAssinaturaEmpresa() {
     }
 
     var fotosHtml = relatorio.fotos.map(function(foto, indice) {
-      return '<div style="break-inside:avoid;width:48%;display:inline-block;vertical-align:top;margin:0 1% 14px;">' +
+      return '<div class="foto-relatorio-pdf" style="break-inside:avoid;page-break-inside:avoid;width:48%;display:inline-block;vertical-align:top;margin:0 1% 14px;">' +
         '<img src="' + foto.dataUrl + '" style="width:100%;max-height:260px;object-fit:contain;border:1px solid #cbd5e1;">' +
         '<div style="font-size:11px;color:#334155;margin-top:4px;"><strong>Foto ' + (indice + 1) + '</strong></div>' +
         '</div>';
     }).join('');
 
     var parecerHtml = formatarParecerRelatorioHTML(relatorio.parecer || 'Parecer não informado.');
-    var temAssinatura = normalizarTracosAssinaturaEmpresa(db.assinaturaEmpresa).length > 0;
-    var assinaturaHtml = temAssinatura
-      ? '<div style="height:45px;padding:0 10px;">' + gerarSVGAssinaturaEmpresa() + '</div>'
-      : '<div style="height:45px;"></div>';
+    var assinaturaHtml = relatorio.assinaturaBase64
+      ? '<img src="' + esc(relatorio.assinaturaBase64) + '" alt="Assinatura do técnico" style="max-height:80px;max-width:100%;width:auto;display:block;margin:0 auto 4px;object-fit:contain;">'
+      : '<div style="height:80px;"></div>';
 
-    document.getElementById('areaImpressao').innerHTML =
+    return (
       '<div style="font-family:Arial,sans-serif;color:#0f172a;">' +
-      '<div class="pdf-header" style="border-bottom:3px solid #f59e0b;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;">' +
+      '<div class="pdf-header" style="break-inside:avoid;page-break-inside:avoid;border-bottom:3px solid #f59e0b;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;">' +
         '<div class="pdf-empresa" style="display:flex;align-items:flex-start;gap:12px;max-width:70%;">' +
           '<img src="data:image/jpeg;base64,' + LOGO_JPEG_BASE64 + '" alt="Logo JMAIA" style="width:88px;height:88px;object-fit:contain;border-radius:50%;">' +
           '<div>' +
@@ -2960,22 +3167,29 @@ async function salvarAssinaturaEmpresa() {
           '<p><strong>Norma:</strong> ' + esc(relatorio.norma) + '</p>' +
         '</div>' +
       '</div>' +
-      '<div class="pdf-box" style="border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;margin-bottom:15px;background:#f8fafc;"><h3 style="margin:0 0 6px 0;font-size:13px;color:#0f172a;text-transform:uppercase;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Dados do Cliente</h3>' +
-        '<p style="margin:3px 0;font-size:13px;color:#1e293b;"><strong>Cliente:</strong> ' + esc(relatorio.clienteNome) + '</p>' +
+      '<div class="pdf-box" style="border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;margin-bottom:15px;background:#f8fafc;overflow-wrap:anywhere;"><h3 style="margin:0 0 6px 0;font-size:13px;color:#0f172a;text-transform:uppercase;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Dados do Cliente</h3>' +
+        '<p style="margin:3px 0;font-size:13px;color:#1e293b;"><strong>Cliente / Razão Social:</strong> ' + esc(relatorio.clienteNome) + '</p>' +
         (relatorio.clienteDocumento ? '<p style="margin:3px 0;font-size:13px;color:#1e293b;"><strong>' + esc(relatorio.clienteDocumentoTipo || 'Documento') + ':</strong> ' + esc(relatorio.clienteDocumento) + '</p>' : '') +
-        '<p style="margin:3px 0;font-size:13px;color:#1e293b;"><strong>Telefone:</strong> ' + esc(relatorio.clienteTelefone || 'Não informado') + '</p>' +
+        '<p style="margin:3px 0;font-size:13px;color:#1e293b;"><strong>Telefone / WhatsApp:</strong> ' + esc(relatorio.clienteTelefone || 'Não informado') + '</p>' +
+        (relatorio.clienteEmail ? '<p style="margin:3px 0;font-size:13px;color:#1e293b;"><strong>E-mail:</strong> ' + esc(relatorio.clienteEmail) + '</p>' : '') +
         '<p style="margin:3px 0;font-size:13px;color:#1e293b;"><strong>Endereço:</strong> ' + esc(relatorio.clienteEndereco || 'Não informado') + '</p>' +
       '</div>' +
-      '<div class="pdf-box" style="border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;margin-bottom:15px;background:#f8fafc;"><h3 style="margin:0 0 6px 0;font-size:13px;color:#0f172a;text-transform:uppercase;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Parecer Técnico e Normativo</h3><p style="margin:3px 0;font-size:13px;color:#1e293b;white-space:normal;">' + parecerHtml + '</p></div>' +
+      '<div class="pdf-box" style="border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;margin-bottom:15px;background:#f8fafc;"><h3 style="margin:0 0 6px 0;font-size:13px;color:#0f172a;text-transform:uppercase;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Parecer Técnico e Normativo</h3><div style="margin:3px 0;font-size:13px;color:#1e293b;white-space:normal;overflow-wrap:anywhere;">' + parecerHtml + '</div></div>' +
       '<div class="pdf-box" style="border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;margin-bottom:15px;background:#f8fafc;"><h3 style="margin:0 0 6px 0;font-size:13px;color:#0f172a;text-transform:uppercase;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Registro Fotográfico</h3>' + (fotosHtml || '<p>Nenhuma foto anexada.</p>') + '</div>' +
-      '<div class="pdf-assinatura"><div style="flex:1;text-align:center;">' + assinaturaHtml +
-      '<div class="pdf-linha" style="border-top:1px solid #000;text-align:center;padding-top:6px;font-size:12px;">JMAIA INSTALAÇÃO ELÉTRICA LTDA - Responsável Técnico</div></div></div>' +
-      '</div>';
-    setTimeout(function() { window.print(); }, 300);
+      '<div class="pdf-assinatura" style="break-inside:avoid;page-break-inside:avoid;margin-top:50px;text-align:center;"><div style="width:280px;max-width:100%;margin:0 auto;">' + assinaturaHtml +
+      '<div class="pdf-linha" style="border-top:1px solid #333;width:280px;max-width:100%;margin:0 auto;text-align:center;padding-top:6px;font-size:12px;">JMAIA INSTALAÇÃO ELÉTRICA LTDA - Responsável Técnico' + (relatorio.registroTecnico ? ' - ' + esc(relatorio.registroTecnico) : '') + '</div></div></div>' +
+      '</div>');
   }
 
   async function compartilharRelatorioTecnico() {
-    var relatorio = capturarRelatorioTecnicoAtual();
+    var relatorio;
+    try {
+      relatorio = await capturarRelatorioTecnicoAtual();
+    } catch (erro) {
+      console.error('Erro ao preparar assinatura do relatório:', erro);
+      alert('Não foi possível preparar a assinatura: ' + (erro.message || erro));
+      return;
+    }
     if (!relatorio.clienteNome) {
       alert('Selecione o cliente antes de compartilhar o relatório.');
       return;
@@ -2995,7 +3209,7 @@ async function salvarAssinaturaEmpresa() {
       'Aviso: o PDF do relatório técnico deverá ser anexado ao enviar esta mensagem.';
 
     try {
-      var pdfBlob = criarBlobRelatorioPDFOffline(relatorio);
+      var pdfBlob = await criarBlobRelatorioPDF(relatorio);
       if (!pdfBlob || pdfBlob.size === 0) {
         throw new Error('Não foi possível montar o PDF do relatório técnico.');
       }
@@ -3006,12 +3220,18 @@ async function salvarAssinaturaEmpresa() {
       var arquivoPDF = new File([pdfBlob], nomeArquivo, { type: 'application/pdf' });
 
       if (navigator.canShare && navigator.canShare({ files: [arquivoPDF] })) {
-        await navigator.share({
-          files: [arquivoPDF],
-          title: 'Relatório Técnico - JMAIA',
-          text: texto
-        });
-        return;
+        try {
+          await navigator.share({
+            files: [arquivoPDF],
+            title: 'Relatório Técnico - JMAIA',
+            text: texto
+          });
+          return;
+        } catch (erroCompartilhamento) {
+          if (erroCompartilhamento.name === 'AbortError') return;
+          if (erroCompartilhamento.name !== 'NotAllowedError' && erroCompartilhamento.name !== 'NotSupportedError') throw erroCompartilhamento;
+          console.warn('Compartilhamento nativo indisponível; baixando o PDF:', erroCompartilhamento);
+        }
       }
 
       var url = URL.createObjectURL(pdfBlob);
@@ -3033,146 +3253,70 @@ async function salvarAssinaturaEmpresa() {
     }
   }
 
-  function criarBlobRelatorioPDFOffline(relatorio) {
-    function limparTxt(texto) {
-      return String(texto == null ? '' : texto)
-        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^\x20-\x7E]/g, ' ')
-        .replace(/\\/g, '\\\\')
-        .replace(/\(/g, '\\(')
-        .replace(/\)/g, '\\)');
-    }
-
-    function quebrarLinhas(texto, limite) {
-      var linhas = [];
-      String(texto || '').split(/\r?\n/).forEach(function(paragrafo) {
-        var palavras = paragrafo.trim().split(/\s+/);
-        var atual = '';
-        if (!palavras.length || !palavras[0]) {
-          linhas.push('');
-          return;
-        }
-        palavras.forEach(function(palavra) {
-          if ((atual + ' ' + palavra).trim().length <= limite) {
-            atual = (atual + ' ' + palavra).trim();
-          } else {
-            if (atual) linhas.push(atual);
-            atual = palavra;
+  function separarLinhasParecerPDF(conteudo) {
+    conteudo.querySelectorAll('[data-linha-parecer]').forEach(function(paragrafo) {
+      var leitor = document.createTreeWalker(paragrafo, NodeFilter.SHOW_TEXT);
+      var limites = [];
+      var topoAnterior = null;
+      var texto;
+      while ((texto = leitor.nextNode())) {
+        for (var i = 0; i < texto.length; i++) {
+          var caractere = document.createRange();
+          caractere.setStart(texto, i);
+          caractere.setEnd(texto, i + 1);
+          var retangulo = caractere.getBoundingClientRect();
+          if (!retangulo.height) continue;
+          if (topoAnterior !== null && Math.abs(retangulo.top - topoAnterior) > 1) {
+            limites.push({ no: texto, offset: i });
           }
-        });
-        if (atual) linhas.push(atual);
-      });
-      return linhas;
-    }
-
-    function criarConteudoPagina(linhas) {
-      var comandos = '0.96 0.62 0.04 RG\n2 w\n42 812 m 553 812 l S\n';
-      comandos += '0.12 0.16 0.22 rg\nBT\n/F2 14 Tf\n42 790 Tm\n(' + limparTxt('JMAIA INSTALACAO ELETRICA LTDA') + ') Tj\nET\n';
-      comandos += 'BT\n/F1 9 Tf\n42 773 Tm\n(' + limparTxt('CNPJ: 69.629.546/0001-02 | Joinville - SC') + ') Tj\nET\n';
-      comandos += 'BT\n/F1 9 Tf\n42 760 Tm\n(' + limparTxt('Tel / WhatsApp: (47) 98458-9424') + ') Tj\nET\n';
-      comandos += 'BT\n/F1 9 Tf\n42 747 Tm\n(' + limparTxt('E-mail: contato@jmaiainstalacaoeletrica.com') + ') Tj\nET\n';
-      comandos += 'BT\n/F1 9 Tf\n42 734 Tm\n(' + limparTxt('Site: https://jmaiainstalacaoeletrica.com') + ') Tj\nET\n';
-      comandos += 'BT\n/F2 12 Tf\n553 790 Tm\n' + '1 0 0 1 553 790 Tm\n';
-      comandos += '(' + limparTxt('RELATORIO TECNICO') + ') Tj\nET\n';
-
-      var topo = 125;
-      linhas.forEach(function(linha) {
-        var cor = '0.12 0.16 0.22';
-        var fonte = 'F1';
-        var tamanho = 9;
-        var texto = String(linha || '');
-
-        if (/^(RELATORIO TECNICO|DADOS DO CLIENTE|PARECER TECNICO|REGISTRO FOTOGRAFICO|ASSINATURA RESPONSAVEL)$/.test(texto)) {
-          cor = '0.12 0.16 0.22';
-          fonte = 'F2';
-          tamanho = 10;
+          topoAnterior = retangulo.top;
         }
-
-        var y = 842 - topo - tamanho;
-        comandos += cor + ' rg\nBT\n/' + fonte + ' ' + tamanho + ' Tf\n1 0 0 1 42 ' + y + ' Tm\n(' + limparTxt(texto) + ') Tj\nET\n';
-        topo += texto ? 13 : 7;
-      });
-      return comandos;
-    }
-
-    var linhas = [
-      'RELATORIO TECNICO',
-      'Data: ' + formatarDataRelatorio(relatorio.data),
-      'Norma principal: ' + (relatorio.norma || 'Geral'),
-      '',
-      'DADOS DO CLIENTE',
-      'Cliente: ' + (relatorio.clienteNome || ''),
-      (relatorio.clienteDocumento ? ((relatorio.clienteDocumentoTipo || 'Documento') + ': ' + relatorio.clienteDocumento) : ''),
-      'Telefone: ' + (relatorio.clienteTelefone || 'Nao informado'),
-      'Endereco: ' + (relatorio.clienteEndereco || 'Nao informado'),
-      '',
-      'PARECER TECNICO',
-      ''
-    ];
-
-    linhas = linhas.concat(quebrarLinhas(limparMarkdownRelatorio(relatorio.parecer || 'Parecer nao informado.'), 90));
-    linhas.push('');
-    linhas.push('REGISTRO FOTOGRAFICO');
-    if (relatorio.fotos && relatorio.fotos.length) {
-      relatorio.fotos.forEach(function(foto, indice) {
-        linhas.push('Foto ' + (indice + 1) + (foto.nome ? ' - ' + foto.nome : ''));
-      });
-    } else {
-      linhas.push('Nenhuma foto anexada.');
-    }
-    linhas.push('');
-    linhas.push('ASSINATURA RESPONSAVEL');
-    linhas.push('JMAIA INSTALACAO ELETRICA LTDA - Responsavel Tecnico');
-
-    var paginas = [];
-    var paginaAtual = [];
-    linhas.forEach(function(linha) {
-      paginaAtual.push(linha);
-      if (paginaAtual.length >= 48) {
-        paginas.push(paginaAtual);
-        paginaAtual = [];
       }
+      if (!limites.length) {
+        paragrafo.style.breakInside = 'avoid';
+        paragrafo.style.pageBreakInside = 'avoid';
+        return;
+      }
+      var inicio = { no: paragrafo, offset: 0 };
+      var fragmento = document.createDocumentFragment();
+      limites.concat([{ no: paragrafo, offset: paragrafo.childNodes.length }]).forEach(function(fim) {
+        var faixa = document.createRange();
+        faixa.setStart(inicio.no, inicio.offset);
+        faixa.setEnd(fim.no, fim.offset);
+        var linha = document.createElement('div');
+        linha.style.cssText = 'break-inside:avoid;page-break-inside:avoid;';
+        linha.appendChild(faixa.cloneContents());
+        fragmento.appendChild(linha);
+        inicio = fim;
+      });
+      paragrafo.replaceChildren(fragmento);
     });
-    if (paginaAtual.length || !paginas.length) paginas.push(paginaAtual);
+  }
 
-    var objetos = [];
-    var firstPageObject = 5;
-    var pageRefs = [];
-    var objectCount = 4 + paginas.length * 2;
-    objetos[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-    var kids = [];
-    for (var p = 0; p < paginas.length; p++) {
-      var pageObject = firstPageObject + p * 2;
-      var contentObject = pageObject + 1;
-      kids.push(pageObject + ' 0 R');
+  function criarBlobRelatorioPDF(relatorio) {
+    if (typeof html2pdf !== 'function') {
+      throw new Error('A biblioteca de PDF não foi carregada. Verifique a conexão e tente novamente.');
     }
-    objetos[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + paginas.length + ' >>';
-    objetos[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
-    objetos[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>';
-
-    for (var i = 0; i < paginas.length; i++) {
-      var pageObj = firstPageObject + i * 2;
-      var contentObj = pageObj + 1;
-      objetos[pageObj] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + contentObj + ' 0 R >>';
-      var stream = criarConteudoPagina(paginas[i]);
-      objetos[contentObj] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream';
+    var conteudo = document.createElement('div');
+    conteudo.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;padding:20px;background:#fff;color:#000;font-family:Arial,sans-serif;';
+    conteudo.setAttribute('aria-hidden', 'true');
+    conteudo.innerHTML = montarHTMLRelatorioTecnico(relatorio);
+    document.body.appendChild(conteudo);
+    try {
+      separarLinhasParecerPDF(conteudo);
+    } finally {
+      conteudo.remove();
     }
-
-    var pdf = '%PDF-1.4\n';
-    var offsets = [0];
-    for (var obj = 1; obj <= objectCount; obj++) {
-      offsets[obj] = pdf.length;
-      pdf += obj + ' 0 obj\n' + (objetos[obj] || '<< >>') + '\nendobj\n';
-    }
-
-    var xrefOffset = pdf.length;
-    pdf += 'xref\n0 ' + (objectCount + 1) + '\n';
-    pdf += '0000000000 65535 f \n';
-    for (var x = 1; x <= objectCount; x++) {
-      pdf += ('0000000000' + offsets[x]).slice(-10) + ' 00000 n \n';
-    }
-    pdf += 'trailer\n<< /Size ' + (objectCount + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF';
-    return new Blob([pdf], { type: 'application/pdf' });
+    conteudo.style.position = '';
+    conteudo.style.left = '';
+    conteudo.style.top = '';
+    conteudo.style.width = '';
+    return html2pdf().set({
+      margin: 0,
+      pagebreak: { mode: ['css', 'legacy'], avoid: ['.pdf-box h3', '.pdf-box p'] },
+      html2canvas: { scale: 2, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    }).from(conteudo).outputPdf('blob');
   }
 
   function toggleCalculadora() {
@@ -5712,14 +5856,14 @@ async function dispararWhatsApp(orc) {
     return 'https://wa.me/' + (telefone || '') + '?' + texto;
   }
 
-  function abrirWhatsApp(telefone, mensagem) {
+  function abrirWhatsApp(telefone, mensagem, dispositivoMovelInformado) {
     var original = String(telefone || '').trim();
     var numero = telefoneWhatsApp(original);
     if (original && !numero) {
       alert('O telefone está incompleto ou inválido. Informe o DDD para abrir o WhatsApp.');
       return false;
     }
-    var movel = dispositivoMovel();
+    var movel = typeof dispositivoMovelInformado === 'boolean' ? dispositivoMovelInformado : dispositivoMovel();
     var url = urlWhatsApp(numero, mensagem, movel);
     if (movel) {
       window.location.href = url;
@@ -5753,37 +5897,21 @@ async function dispararWhatsApp(orc) {
       'Observações: ' + (agendamento.obs || 'Não informadas');
   }
 
-  function iniciarRotaAgenda(evento, agendamento, endereco, urlRota) {
-    if (evento.defaultPrevented || evento.button !== 0 || evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey) return;
+  function avisarCaminhoAgenda(agendamento, endereco) {
+    if (!firestoreSistemaRef) {
+      alert('Não foi possível atualizar o status: o Firebase não está conectado.');
+    } else if (agendamento.status !== 'Em Andamento') {
+      agendamento.status = 'Em Andamento';
+      salvarDB();
+      renderAgenda();
+    }
     var contato = contatoWhatsAppAgenda(agendamento);
-    if (!contato.telefoneOriginal) return;
     if (!contato.telefone) {
-      alert('O telefone do cliente está incompleto ou inválido. A rota será aberta sem enviar a mensagem.');
+      alert('Informe um telefone válido com DDD para avisar o cliente.');
       return;
     }
-    var mensagem = 'Olá ' + contato.nome + ', tudo bem? Passando para avisar que o eletricista já está a caminho para realizar o serviço (' + (agendamento.titulo || 'Agendamento') + ') no endereço ' + endereco + '!';
-    var movel = dispositivoMovel();
-    if (!movel && !abrirWhatsApp(contato.telefone, mensagem)) return;
-    var janelaRota = window.open('about:blank', '_blank');
-    if (janelaRota) {
-      evento.preventDefault();
-      janelaRota.opener = null;
-      setTimeout(function() {
-        if (janelaRota.closed) {
-          alert('A aba da rota foi fechada. Abra o mapa novamente para iniciar a navegação.');
-          return;
-        }
-        try {
-          janelaRota.location.replace(urlRota);
-        } catch (erro) {
-          console.error('Não foi possível abrir a rota:', erro);
-          alert('Não foi possível abrir a rota. Tente novamente pelo botão de navegação.');
-        }
-      }, 600);
-    } else {
-      alert('O navegador bloqueou a aba adicional. A rota será aberta diretamente; permita pop-ups caso ela não apareça.');
-    }
-    if (movel) abrirWhatsApp(contato.telefone, mensagem);
+    var mensagem = 'Olá ' + contato.nome + ', tudo bem? Passando para avisar que o eletricista já está a caminho para realizar o serviço (' + (agendamento.titulo || 'Agendamento') + ') no endereço ' + (endereco || 'não informado') + '!';
+    abrirWhatsApp(contato.telefone, mensagem, /Android|iPhone|iPad/i.test(navigator.userAgent));
   }
 
   function renderAgenda() {
@@ -5834,10 +5962,10 @@ async function dispararWhatsApp(orc) {
         '<span class="badge ' + classeStatusAgenda(a.status) + '">' + a.status + '</span></div>';
       
       if (a.cliNome) {
-        html += '<div class="dados-agenda" style="font-size:12px; margin-bottom:3px;">👤 Cliente: ' + a.cliNome + (a.cliTel ? ' (' + a.cliTel + ')' : '') + '</div>';
+        html += '<div class="dados-agenda destaque-agenda">👤 Cliente: ' + a.cliNome + (a.cliTel ? ' (' + a.cliTel + ')' : '') + '</div>';
       }
       if (endereco) {
-        html += '<div class="dados-agenda" style="font-size:12px; margin-bottom:3px;">📍 Localização: <a class="link-localizacao-agenda" href="' + urlMaps + '" target="_blank" rel="noopener noreferrer">' + enderecoSeguro + '</a></div>';
+        html += '<div class="dados-agenda destaque-agenda">📍 Localização: <a class="link-localizacao-agenda" href="' + urlMaps + '" target="_blank" rel="noopener noreferrer">' + enderecoSeguro + '</a></div>';
       }
       if (a.obs) {
         html += '<div class="obs-box">💬 ' + a.obs + '</div>';
@@ -5851,6 +5979,16 @@ async function dispararWhatsApp(orc) {
         '</div>';
 
       div.innerHTML = html;
+      var acoesAviso = document.createElement('div');
+      acoesAviso.className = 'acoes-cli';
+      var botaoAviso = document.createElement('button');
+      botaoAviso.type = 'button';
+      botaoAviso.className = 'btn-edit aviso-caminho-agenda';
+      botaoAviso.style.cssText = 'background-color: #FACC15 !important; color: #111827 !important; border: none !important; font-weight: 700 !important;';
+      botaoAviso.textContent = '🚗 Avisar que estou a caminho';
+      botaoAviso.addEventListener('click', function() { avisarCaminhoAgenda(a, endereco); });
+      acoesAviso.appendChild(botaoAviso);
+      div.appendChild(acoesAviso);
       if (endereco) {
         var rotas = document.createElement('div');
         rotas.className = 'acoes-cli rotas-agenda';
@@ -5864,7 +6002,6 @@ async function dispararWhatsApp(orc) {
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
           link.textContent = rota[0];
-          link.addEventListener('click', function(evento) { iniciarRotaAgenda(evento, a, endereco, rota[1]); });
           rotas.appendChild(link);
         });
         div.appendChild(rotas);
