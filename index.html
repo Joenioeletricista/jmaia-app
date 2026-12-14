@@ -142,7 +142,7 @@
   .busca-orc-vazio { padding: 12px; color: #475569; }
   .busca-cidade { position: relative; margin-bottom: 10px; }
   .busca-cidade input { margin-bottom: 0; }
-  .busca-cidade-opcao[aria-selected="true"] { background: #dbeafe; outline: 2px solid #2563eb; outline-offset: -2px; }
+  .busca-orc-opcao[aria-selected="true"] { background: #dbeafe; outline: 2px solid #2563eb; outline-offset: -2px; }
   .busca-cidade-status { margin-top: 5px; color: #475569; font-size: 12px; }
   .busca-cidade-status button { width: auto; margin: 0 0 0 4px; padding: 4px; color: #1d4ed8; background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
   .btn-p { width: 100%; padding: 12px; background: #f59e0b; color: #0f172a; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
@@ -1450,7 +1450,7 @@
   <div id="sec-est" class="secao">
     <div class="card">
       <h2>+ Cadastrar Material Elétrico</h2>
-      <input type="text" id="mNome" placeholder="Material (ex: Cabo 2,5mm, Disjuntor 20A)" oninput="this.value = this.value.toUpperCase()">
+      <input type="text" id="mNome" placeholder="Material (ex: Cabo 2,5mm, Disjuntor 20A)">
       <input type="number" id="mQtd" placeholder="Quantidade">
       <select id="mUnid">
         <option value="un">Unidade de medida: Unidade (un)</option>
@@ -1497,7 +1497,7 @@
     </div>
     <div class="card">
       <h2>Estoque Atual (<span id="nEst">0</span>)</h2>
-      <input type="text" id="bEst" placeholder="🔍 Buscar material..." oninput="this.value = this.value.toUpperCase(); renderEst()">
+      <input type="text" id="bEst" placeholder="🔍 Buscar material..." oninput="renderEst()">
       <div id="lEst"></div>
     </div>
   </div>
@@ -1703,9 +1703,12 @@
         <button type="button" id="btnClienteManualAg" class="btn-tipo-cliente-agenda" onclick="alternarTipoClienteAgenda('manual')">✏️ Cliente não cadastrado</button>
       </div>
       <div id="painelClienteSalvoAg" class="painel-cliente-agenda">
-        <select id="agCli">
-          <option value="">-- Selecione o Cliente --</option>
-        </select>
+        <div class="busca-orc" id="buscaClienteAgenda">
+          <input type="hidden" id="agCli">
+          <input type="text" id="agCliBusca" placeholder="🔍 Buscar cliente por nome ou telefone (opcional)" autocomplete="off" role="combobox" aria-label="Buscar cliente cadastrado por nome ou telefone" aria-autocomplete="list" aria-controls="agCliResultados" aria-expanded="false">
+          <button type="button" class="busca-orc-limpar" aria-label="Limpar cliente selecionado" onclick="limparClienteAgenda()">×</button>
+          <div id="agCliResultados" class="busca-orc-resultados" role="listbox" aria-label="Clientes encontrados" hidden></div>
+        </div>
       </div>
       <div id="painelClienteManualAg" class="painel-cliente-agenda" hidden>
         <input type="text" id="agClienteManual" placeholder="Nome do cliente não cadastrado" aria-label="Nome do cliente não cadastrado">
@@ -1990,7 +1993,7 @@
       renderHist();
       renderFinanceiro();
       renderAgenda();
-      atualizarSelectAgendaCli();
+      atualizarBuscaClienteAgenda();
       atualizarClientesRelatorio();
       renderRelatoriosTecnicos();
       inicializarAssinaturaEmpresa();
@@ -2072,7 +2075,7 @@
         renderHist();
         renderFinanceiro();
         renderAgenda();
-        atualizarSelectAgendaCli();
+        atualizarBuscaClienteAgenda();
         atualizarClientesRelatorio();
         renderRelatoriosTecnicos();
         atualizarStatusAssinaturaEmpresa();
@@ -3626,23 +3629,24 @@ async function salvarAssinaturaEmpresa() {
     campo.setAttribute('aria-expanded', 'true');
   }
 
-  function converterCampoClienteMaiusculo(evento) {
+  function converterCampoMaiusculo(evento) {
     if (evento.isComposing) return;
-    var campo = evento.currentTarget;
+    var campo = evento.target;
+    if (!(campo instanceof HTMLTextAreaElement) &&
+        !(campo instanceof HTMLInputElement && (campo.type === 'text' || campo.type === 'search'))) return;
+    if (campo.id === 'textoBkp' || campo.id === 'geminiApiKey' || campo.inputMode === 'numeric' || campo.inputMode === 'decimal') return;
     var valor = campo.value;
     var maiusculo = valor.toLocaleUpperCase('pt-BR');
     if (valor === maiusculo) return;
     var inicio = valor.slice(0, campo.selectionStart).toLocaleUpperCase('pt-BR').length;
     var fim = valor.slice(0, campo.selectionEnd).toLocaleUpperCase('pt-BR').length;
+    var direcao = campo.selectionDirection;
     campo.value = maiusculo;
-    campo.setSelectionRange(inicio, fim);
+    campo.setSelectionRange(inicio, fim, direcao);
   }
 
-  ['cNome', 'cEnd', 'cCidade', 'cObs'].forEach(function(id) {
-    var campo = document.getElementById(id);
-    campo.addEventListener('input', converterCampoClienteMaiusculo);
-    campo.addEventListener('compositionend', converterCampoClienteMaiusculo);
-  });
+  document.addEventListener('input', converterCampoMaiusculo, true);
+  document.addEventListener('compositionend', converterCampoMaiusculo, true);
 
   document.getElementById('cCidade').addEventListener('input', atualizarSugestoesCidade);
   document.getElementById('cCidade').addEventListener('focus', atualizarSugestoesCidade);
@@ -4120,21 +4124,27 @@ function addMat() {
     document.getElementById('oCliBusca').focus();
   }
 
+  function filtrarClientesPorNomeOuTelefone(texto) {
+    var termo = texto.trim().toLocaleLowerCase('pt-BR');
+    var digitos = termo.replace(/\D/g, '');
+    return db.clientes.filter(function(c) {
+      var nome = String(c.nome || '').toLocaleLowerCase('pt-BR');
+      var telefone = String(c.ddd || '') + ' ' + String(c.tel || '');
+      return nome.indexOf(termo) !== -1 || (digitos && !/[^\d\s()+-]/.test(termo) && telefone.replace(/\D/g, '').indexOf(digitos) !== -1);
+    });
+  }
+
   function buscarClientesOrc() {
     var campo = document.getElementById('oCliBusca');
     var lista = document.getElementById('oCliResultados');
-    var termo = campo.value.trim().toLocaleLowerCase('pt-BR');
-    var digitos = termo.replace(/\D/g, '');
+    var termo = campo.value.trim();
     lista.innerHTML = '';
     if (!termo) {
       fecharBuscaClienteOrc();
       return;
     }
-    var clientes = db.clientes.filter(function(c) {
-      var nome = String(c.nome || '').toLocaleLowerCase('pt-BR');
-      var telefone = String(c.ddd || '') + ' ' + String(c.tel || '');
-      return nome.indexOf(termo) !== -1 || (digitos && !/[^\d\s()+-]/.test(termo) && telefone.replace(/\D/g, '').indexOf(digitos) !== -1);
-    }).sort(function(a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); });
+    var clientes = filtrarClientesPorNomeOuTelefone(termo)
+      .sort(function(a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); });
     clientes.forEach(function(cliente) {
       var opcao = document.createElement('button');
       opcao.type = 'button';
@@ -5838,18 +5848,135 @@ async function dispararWhatsApp(orc) {
   }
 }
 
-  function atualizarSelectAgendaCli() {
-    var sel = document.getElementById('agCli');
-    if (!sel) return;
-    var valorAtual = sel.value;
-    sel.innerHTML = '<option value="">-- Selecione o Cliente (Opcional) --</option>';
-    db.clientes.forEach(function(c) {
-      var opt = document.createElement('option');
-      opt.value = c.id;
-      opt.textContent = c.nome + (c.tel ? ' (' + c.tel + ')' : '');
-      sel.appendChild(opt);
+  var enderecoAutomaticoAgenda = '';
+  var indiceClienteAgendaAtivo = -1;
+
+  function fecharBuscaClienteAgenda() {
+    var campo = document.getElementById('agCliBusca');
+    document.getElementById('agCliResultados').hidden = true;
+    campo.setAttribute('aria-expanded', 'false');
+    campo.removeAttribute('aria-activedescendant');
+    indiceClienteAgendaAtivo = -1;
+  }
+
+  function atualizarBuscaClienteAgenda() {
+    var id = document.getElementById('agCli').value;
+    var cliente = id && db.clientes.find(function(c) { return String(c.id) === id; });
+    if (cliente) document.getElementById('agCliBusca').value = cliente.nome || '';
+    if (!document.getElementById('agCliResultados').hidden) buscarClientesAgenda();
+  }
+
+  function selecionarClienteAgenda(id) {
+    var cliente = db.clientes.find(function(c) { return String(c.id) === String(id); });
+    if (!cliente) {
+      alert('O cliente selecionado não está mais disponível. Selecione outro cliente.');
+      buscarClientesAgenda();
+      return;
+    }
+    document.getElementById('agCli').value = cliente.id;
+    document.getElementById('agCliBusca').value = cliente.nome || '';
+    preencherEnderecoClienteAgenda();
+    fecharBuscaClienteAgenda();
+  }
+
+  function limparClienteAgenda() {
+    document.getElementById('agCli').value = '';
+    document.getElementById('agCliBusca').value = '';
+    preencherEnderecoClienteAgenda(true);
+    fecharBuscaClienteAgenda();
+    document.getElementById('agCliBusca').focus();
+  }
+
+  function buscarClientesAgenda() {
+    var campo = document.getElementById('agCliBusca');
+    var lista = document.getElementById('agCliResultados');
+    var termo = campo.value.trim();
+    fecharBuscaClienteAgenda();
+    lista.replaceChildren();
+    if (!termo) return;
+    var clientes = filtrarClientesPorNomeOuTelefone(termo).sort(function(a, b) {
+      return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { sensitivity: 'base' });
     });
-    sel.value = valorAtual;
+    clientes.forEach(function(cliente, indice) {
+      var opcao = document.createElement('button');
+      opcao.type = 'button';
+      opcao.id = 'agCliOpcao' + indice;
+      opcao.className = 'busca-orc-opcao';
+      opcao.setAttribute('role', 'option');
+      opcao.setAttribute('aria-selected', 'false');
+      opcao.tabIndex = -1;
+      var nome = document.createElement('strong');
+      nome.textContent = cliente.nome || '';
+      opcao.appendChild(nome);
+      var detalhe = cliente.tel ? [cliente.ddd, cliente.tel].filter(Boolean).join(' ') : cliente.cidade;
+      if (detalhe) {
+        var info = document.createElement('small');
+        info.textContent = detalhe;
+        opcao.appendChild(info);
+      }
+      opcao.addEventListener('mousedown', function(evento) { evento.preventDefault(); });
+      opcao.addEventListener('click', function() { selecionarClienteAgenda(cliente.id); });
+      lista.appendChild(opcao);
+    });
+    if (!clientes.length) {
+      var vazio = document.createElement('div');
+      vazio.className = 'busca-orc-vazio';
+      vazio.textContent = 'Nenhum cliente encontrado.';
+      lista.appendChild(vazio);
+    }
+    lista.hidden = false;
+    campo.setAttribute('aria-expanded', 'true');
+  }
+
+  document.getElementById('agCliBusca').addEventListener('input', function() {
+    document.getElementById('agCli').value = '';
+    preencherEnderecoClienteAgenda(true);
+    buscarClientesAgenda();
+  });
+  document.getElementById('agCliBusca').addEventListener('focus', function() {
+    if (!document.getElementById('agCli').value) buscarClientesAgenda();
+  });
+  document.getElementById('agCliBusca').addEventListener('keydown', function(evento) {
+    var lista = document.getElementById('agCliResultados');
+    var opcoes = lista.querySelectorAll('[role="option"]');
+    if (evento.key === 'Escape') {
+      fecharBuscaClienteAgenda();
+    } else if (!lista.hidden && opcoes.length && (evento.key === 'ArrowDown' || evento.key === 'ArrowUp')) {
+      evento.preventDefault();
+      if (indiceClienteAgendaAtivo >= 0) opcoes[indiceClienteAgendaAtivo].setAttribute('aria-selected', 'false');
+      indiceClienteAgendaAtivo = evento.key === 'ArrowDown'
+        ? (indiceClienteAgendaAtivo + 1) % opcoes.length
+        : (indiceClienteAgendaAtivo <= 0 ? opcoes.length - 1 : indiceClienteAgendaAtivo - 1);
+      opcoes[indiceClienteAgendaAtivo].setAttribute('aria-selected', 'true');
+      this.setAttribute('aria-activedescendant', opcoes[indiceClienteAgendaAtivo].id);
+      opcoes[indiceClienteAgendaAtivo].scrollIntoView({ block: 'nearest' });
+    } else if (evento.key === 'Enter' && !lista.hidden && indiceClienteAgendaAtivo >= 0) {
+      evento.preventDefault();
+      opcoes[indiceClienteAgendaAtivo].click();
+    }
+  });
+  document.getElementById('buscaClienteAgenda').addEventListener('focusout', function(evento) {
+    if (evento.relatedTarget && !this.contains(evento.relatedTarget)) fecharBuscaClienteAgenda();
+  });
+  document.addEventListener('click', function(evento) {
+    if (!document.getElementById('buscaClienteAgenda').contains(evento.target)) fecharBuscaClienteAgenda();
+  });
+
+  function preencherEnderecoClienteAgenda(limpar) {
+    var campo = document.getElementById('agObs');
+    var linhas = campo.value ? campo.value.split('\n') : [];
+    var indiceAnterior = enderecoAutomaticoAgenda ? linhas.lastIndexOf(enderecoAutomaticoAgenda) : -1;
+    if (indiceAnterior !== -1) linhas.splice(indiceAnterior, 1);
+    enderecoAutomaticoAgenda = '';
+
+    var id = limpar === true ? '' : document.getElementById('agCli').value;
+    var cliente = db.clientes.find(function(c) { return String(c.id) === id; });
+    var endereco = cliente && String(cliente.end || '').trim();
+    if (endereco && linhas.indexOf(endereco) === -1) {
+      linhas.push(endereco);
+      enderecoAutomaticoAgenda = endereco;
+    }
+    campo.value = linhas.join('\n');
   }
 
   function abrirSeletorHorario() {
@@ -5882,7 +6009,7 @@ async function dispararWhatsApp(orc) {
     fecharSeletorHorario();
   }
 
-  function alternarTipoClienteAgenda(tipo) {
+  function alternarTipoClienteAgenda(tipo, preservarObservacoes) {
     var painelSalvo = document.getElementById('painelClienteSalvoAg');
     var painelManual = document.getElementById('painelClienteManualAg');
     var botaoSalvo = document.getElementById('btnClienteSalvoAg');
@@ -5894,7 +6021,13 @@ async function dispararWhatsApp(orc) {
     botaoSalvo.classList.toggle('ativo', !manual);
     botaoManual.classList.toggle('ativo', manual);
 
-    if (manual) document.getElementById('agClienteManual').focus();
+    if (manual) {
+      if (!preservarObservacoes) preencherEnderecoClienteAgenda(true);
+      document.getElementById('agClienteManual').focus();
+    } else {
+      atualizarBuscaClienteAgenda();
+      if (!preservarObservacoes) preencherEnderecoClienteAgenda();
+    }
   }
 
   function salvarAgenda() {
@@ -5926,6 +6059,11 @@ async function dispararWhatsApp(orc) {
     var cliCidade = '';
     var tipoCliente = document.getElementById('painelClienteManualAg').hidden ? 'salvo' : 'manual';
 
+    if (tipoCliente === 'salvo' && !cliId && document.getElementById('agCliBusca').value.trim()) {
+      alert('Selecione um cliente da lista ou limpe o campo de busca.');
+      document.getElementById('agCliBusca').focus();
+      return;
+    }
     if (tipoCliente === 'salvo' && cliId) {
       var cliente = db.clientes.find(function(c) { return String(c.id) === String(cliId); });
       if (!cliente) {
@@ -6010,11 +6148,15 @@ async function dispararWhatsApp(orc) {
   function editarAgenda(id) {
     var ag = db.agenda.find(function(a) { return a.id === id; });
     if (!ag) return;
+    enderecoAutomaticoAgenda = '';
     editandoAgendaId = id;
     document.getElementById('agTitulo').value = ag.titulo || '';
     document.getElementById('agCli').value = ag.cliId || '';
+    var cliente = db.clientes.find(function(c) { return String(c.id) === String(ag.cliId); });
+    document.getElementById('agCliBusca').value = ag.cliId ? (cliente ? cliente.nome : ag.cliNome || '') : '';
+    fecharBuscaClienteAgenda();
     var manual = ag.tipoCliente === 'manual' || (!ag.cliId && !!(ag.cliNome || ag.cliEnd));
-    alternarTipoClienteAgenda(manual ? 'manual' : 'salvo');
+    alternarTipoClienteAgenda(manual ? 'manual' : 'salvo', true);
     document.getElementById('agClienteManual').value = manual ? (ag.cliNome || '') : '';
     document.getElementById('agTelefoneManual').value = manual ? (ag.cliTel || '') : '';
     document.getElementById('agEndereco').value = manual ? (ag.cliEnd || '') : '';
@@ -6196,7 +6338,7 @@ async function dispararWhatsApp(orc) {
   }
 
   function renderAgenda() {
-    atualizarSelectAgendaCli();
+    atualizarBuscaClienteAgenda();
     renderCalendarioAgenda();
     var busca = (document.getElementById('bAg').value || '').toLowerCase();
     var lista = document.getElementById('lAg');
@@ -6310,8 +6452,11 @@ async function dispararWhatsApp(orc) {
   }
 
   function limparFormAgenda() {
+    enderecoAutomaticoAgenda = '';
     document.getElementById('agTitulo').value = '';
     document.getElementById('agCli').value = '';
+    document.getElementById('agCliBusca').value = '';
+    fecharBuscaClienteAgenda();
     document.getElementById('agClienteManual').value = '';
     document.getElementById('agTelefoneManual').value = '';
     document.getElementById('agEndereco').value = '';
