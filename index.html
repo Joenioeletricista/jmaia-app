@@ -3023,14 +3023,8 @@ async function salvarAssinaturaEmpresa() {
       document.body.removeChild(link);
       setTimeout(function() { URL.revokeObjectURL(url); }, 2500);
 
-      var telefone = String(relatorio.clienteTelefone || '').replace(/\D/g, '');
       var mensagemWhatsapp = 'Olá ' + relatorio.clienteNome + '! Segue o resumo do relatório técnico da JMAIA Instalação Elétrica LTDA:\n\n' + texto;
-      if (telefone) {
-        if (!telefone.startsWith('55')) telefone = '55' + telefone;
-        window.open('https://wa.me/' + telefone + '?text=' + encodeURIComponent(mensagemWhatsapp), '_blank');
-      } else {
-        window.open('https://wa.me/?text=' + encodeURIComponent(mensagemWhatsapp), '_blank');
-      }
+      if (!abrirWhatsApp(relatorio.clienteTelefone || '', mensagemWhatsapp)) return;
       alert('O PDF foi baixado. No WhatsApp, selecione o PDF que foi baixado e envie como anexo.');
     } catch (erro) {
       if (erro && erro.name === 'AbortError') return;
@@ -5005,13 +4999,8 @@ function addMat() {
       document.body.removeChild(link);
       setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
 
-      var telefone = dados.telefone === 'Não informado' ? '' : dados.telefone.replace(/\D/g, '');
-      if (telefone) {
-        if (!telefone.startsWith('55')) telefone = '55' + telefone;
-        window.open('https://wa.me/' + telefone + '?text=' + encodeURIComponent(mensagem), '_blank');
-      } else {
-        window.open('https://wa.me/?text=' + encodeURIComponent(mensagem), '_blank');
-      }
+      var telefone = dados.telefone === 'Não informado' ? '' : dados.telefone;
+      if (!abrirWhatsApp(telefone, mensagem)) return;
       alert('O recibo em PDF foi baixado. No WhatsApp, envie o PDF como anexo.');
     } catch (err) {
       console.error('Erro ao enviar recibo em PDF:', err);
@@ -5407,14 +5396,13 @@ async function dispararWhatsApp(orc) {
     document.body.removeChild(link);
     setTimeout(function() { URL.revokeObjectURL(url); }, 2500);
 
-    var telefone = String(orc.cliTel || '').replace(/\D/g, '');
+    var telefone = String(orc.cliTel || '').trim();
     if (telefone) {
-      if (!telefone.startsWith('55')) telefone = '55' + telefone;
       var mensagem = 'Olá ' + orc.cliNome + '! Segue o orçamento #' + (orc.numero || '') + ' da JMAIA Instalação Elétrica LTDA.';
-      window.open('https://wa.me/' + telefone + '?text=' + encodeURIComponent(mensagem), '_blank');
+      if (!abrirWhatsApp(telefone, mensagem)) return;
     } else {
       var mensagemSemTelefone = 'Olá ' + orc.cliNome + '! Segue em anexo o orçamento #' + (orc.numero || '') + ' da JMAIA Instalação Elétrica LTDA.';
-      window.open('https://wa.me/?text=' + encodeURIComponent(mensagemSemTelefone), '_blank');
+      if (!abrirWhatsApp('', mensagemSemTelefone)) return;
     }
 
     alert('O download do PDF foi iniciado. No WhatsApp, selecione o arquivo baixado e envie como anexo.');
@@ -5581,12 +5569,7 @@ async function dispararWhatsApp(orc) {
       }
       if (contato.telefone) {
         var mensagem = mensagemConfirmacaoAgenda(ag, contato.nome);
-        var janela = window.open('https://wa.me/' + contato.telefone + '?text=' + encodeURIComponent(mensagem), '_blank');
-        if (!janela) {
-          alert('Agendamento salvo, mas o navegador bloqueou o WhatsApp. Permita pop-ups para enviar a confirmação.');
-          return;
-        }
-        janela.opener = null;
+        if (!abrirWhatsApp(contato.telefone, mensagem)) return;
       }
     }
     alert(novoAgendamento ? 'Agendamento salvo com sucesso!' : 'Agendamento atualizado com sucesso!');
@@ -5704,21 +5687,59 @@ async function dispararWhatsApp(orc) {
     return endereco + ', Joinville - SC';
   }
 
+  function telefoneWhatsApp(telefone, ddd) {
+    var numero = String(telefone || '').replace(/\D/g, '');
+    if ((numero.length === 8 || numero.length === 9) && ddd) {
+      numero = String(ddd).replace(/\D/g, '') + numero;
+    }
+    if (numero.length === 10 || numero.length === 11) {
+      numero = '55' + numero;
+    } else if ((numero.length !== 12 && numero.length !== 13) || numero.slice(0, 2) !== '55') {
+      return '';
+    }
+    return /^55[1-9]\d[2-9]\d{7,8}$/.test(numero) ? numero : '';
+  }
+
+  function dispositivoMovel() {
+    return !!(navigator.userAgentData && navigator.userAgentData.mobile) ||
+      /Android|iPhone|iPad|iPod|IEMobile|Windows Phone/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function urlWhatsApp(telefone, mensagem, movel) {
+    var texto = 'text=' + encodeURIComponent(mensagem);
+    if (movel) return 'whatsapp://send?' + (telefone ? 'phone=' + telefone + '&' : '') + texto;
+    return 'https://wa.me/' + (telefone || '') + '?' + texto;
+  }
+
+  function abrirWhatsApp(telefone, mensagem) {
+    var original = String(telefone || '').trim();
+    var numero = telefoneWhatsApp(original);
+    if (original && !numero) {
+      alert('O telefone está incompleto ou inválido. Informe o DDD para abrir o WhatsApp.');
+      return false;
+    }
+    var movel = dispositivoMovel();
+    var url = urlWhatsApp(numero, mensagem, movel);
+    if (movel) {
+      window.location.href = url;
+      return true;
+    }
+    var janela = window.open(url, '_blank');
+    if (!janela) {
+      alert('O navegador bloqueou o WhatsApp. Permita pop-ups e tente novamente.');
+      return false;
+    }
+    janela.opener = null;
+    return true;
+  }
+
   function contatoWhatsAppAgenda(agendamento) {
     var cliente = db.clientes.find(function(c) {
       return agendamento.cliId != null && String(c.id) === String(agendamento.cliId);
     });
     var original = String(cliente ? (cliente.tel || '') : (agendamento.cliTel || '')).trim();
-    var telefone = original.replace(/\D/g, '');
-    if ((telefone.length === 8 || telefone.length === 9) && cliente) {
-      telefone = String(cliente.ddd || '').replace(/\D/g, '') + telefone;
-    }
-    if (telefone.length === 10 || telefone.length === 11) {
-      telefone = '55' + telefone;
-    } else if ((telefone.length !== 12 && telefone.length !== 13) || telefone.slice(0, 2) !== '55') {
-      telefone = '';
-    }
-    if (telefone && !/^55[1-9]\d[2-9]\d{7,8}$/.test(telefone)) telefone = '';
+    var telefone = telefoneWhatsApp(original, cliente && cliente.ddd);
     return { nome: (cliente && cliente.nome) || agendamento.cliNome || 'cliente', telefoneOriginal: original, telefone: telefone };
   }
 
@@ -5741,12 +5762,8 @@ async function dispararWhatsApp(orc) {
       return;
     }
     var mensagem = 'Olá ' + contato.nome + ', tudo bem? Passando para avisar que o eletricista já está a caminho para realizar o serviço (' + (agendamento.titulo || 'Agendamento') + ') no endereço ' + endereco + '!';
-    var janelaWhatsApp = window.open('https://wa.me/' + contato.telefone + '?text=' + encodeURIComponent(mensagem), '_blank');
-    if (!janelaWhatsApp) {
-      alert('O navegador bloqueou o WhatsApp. Permita pop-ups para preparar a mensagem; a rota será aberta diretamente.');
-      return;
-    }
-    janelaWhatsApp.opener = null;
+    var movel = dispositivoMovel();
+    if (!movel && !abrirWhatsApp(contato.telefone, mensagem)) return;
     var janelaRota = window.open('about:blank', '_blank');
     if (janelaRota) {
       evento.preventDefault();
@@ -5766,6 +5783,7 @@ async function dispararWhatsApp(orc) {
     } else {
       alert('O navegador bloqueou a aba adicional. A rota será aberta diretamente; permita pop-ups caso ela não apareça.');
     }
+    if (movel) abrirWhatsApp(contato.telefone, mensagem);
   }
 
   function renderAgenda() {
@@ -5870,11 +5888,7 @@ async function dispararWhatsApp(orc) {
       alert('O telefone do cliente está incompleto ou inválido. Informe o DDD antes de enviar a confirmação.');
       return;
     }
-    if (contato.telefone) {
-      window.open('https://wa.me/' + contato.telefone + '?text=' + encodeURIComponent(mensagem), '_blank');
-    } else {
-      window.open('https://wa.me/?text=' + encodeURIComponent(mensagem), '_blank');
-    }
+    abrirWhatsApp(contato.telefone, mensagem);
   }
 
   function limparFormAgenda() {
