@@ -9,9 +9,13 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
+<script src="fontes/cinzel.js"></script>
 <style>
   a[href*="netlify.com"], [data-netlify-badge], #netlify-badge { display: none !important; visibility: hidden !important; opacity: 0 !important; }
   * { box-sizing: border-box; font-family: Arial, sans-serif; }
+  .pdf-orcamento, .pdf-orcamento * { font-family: 'Copperplate Gothic', 'Copperplate Gothic Light', 'Copperplate', 'Cinzel', serif; }
+  .pdf-orcamento th, .pdf-orcamento td { overflow-wrap: anywhere; }
+  .pdf-orcamento .pdf-empresa > div { min-width: 0; overflow-wrap: anywhere; }
   html, body { width: 100%; max-width: 100vw; overflow-x: hidden; }
   body { background: #0f172a; color: #f8fafc; margin: 0; padding: 15px; display: flex; justify-content: center; }
   .app { width: 100%; max-width: 760px; min-width: 0; }
@@ -136,6 +140,11 @@
   .busca-orc-opcao:hover, .busca-orc-opcao:focus { background: #e3f2fd; }
   .busca-orc-opcao small { display: block; margin-top: 3px; color: #475569; }
   .busca-orc-vazio { padding: 12px; color: #475569; }
+  .busca-cidade { position: relative; margin-bottom: 10px; }
+  .busca-cidade input { margin-bottom: 0; }
+  .busca-cidade-opcao[aria-selected="true"] { background: #dbeafe; outline: 2px solid #2563eb; outline-offset: -2px; }
+  .busca-cidade-status { margin-top: 5px; color: #475569; font-size: 12px; }
+  .busca-cidade-status button { width: auto; margin: 0 0 0 4px; padding: 4px; color: #1d4ed8; background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
   .btn-p { width: 100%; padding: 12px; background: #f59e0b; color: #0f172a; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
   .btn-pdf { width: 100%; padding: 12px; background: #3b82f6; color: #fff; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 8px; }
   .btn-cancel { display: none; width: 100%; padding: 10px; background: #475569; color: #fff; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 8px; }
@@ -1032,6 +1041,18 @@
     #lEst .acoes-lista { justify-content: center; }
   }
   #lOrc .item > button { flex: none; width: 100%; }
+  #sec-orc .btn-adicionar-item-orc {
+    background: #16a34a !important;
+    color: #fff !important;
+    border-color: #16a34a !important;
+    font-weight: 700;
+    box-shadow: 0 3px 8px rgba(22, 163, 74, 0.18);
+  }
+  #sec-orc .btn-adicionar-item-orc:hover {
+    background: #15803d !important;
+    border-color: #15803d !important;
+    filter: none;
+  }
   .card .btn-p, .card .btn-pdf, .card .btn-v, .card .btn-w, .card .btn-cancel,
   #sec-orc .card .btn-p, #sec-orc .card .btn-pdf,
   #sec-orc .card .btn-w, #sec-orc .card .btn-cancel {
@@ -1177,13 +1198,16 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      width: 96px;
-      min-height: 48px;
-      border: 1px solid #90caf9;
+      width: 120px;
+      min-height: 54px;
+      padding: 14px 20px;
+      border: 1px solid #fbbf24;
       border-radius: 12px;
-      background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
-      color: #1e3a8a;
-      box-shadow: 0 4px 14px rgba(30, 90, 140, 0.12);
+      background: #f59e0b;
+      color: #18181b;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.18);
     }
   }
   @media (max-width: 520px) {
@@ -1401,7 +1425,11 @@
         <input type="tel" id="cTel" class="input-num" maxlength="10" placeholder="99999-8888" oninput="mascaraNumero(this)">
       </div>
       <input type="text" id="cEnd" placeholder="Endereço / Bairro">
-      <input type="text" id="cCidade" placeholder="Cidade (ex: Joinville)">
+      <div id="buscaCidadeCliente" class="busca-cidade">
+        <input type="text" id="cCidade" placeholder="Cidade (ex: Joinville)" autocomplete="off" role="combobox" aria-label="Cidade do cliente" aria-autocomplete="list" aria-controls="cCidadeResultados" aria-expanded="false">
+        <div id="cCidadeResultados" class="busca-orc-resultados" role="listbox" aria-label="Sugestões de cidades" hidden></div>
+        <div id="cCidadeStatus" class="busca-cidade-status" role="status" aria-live="polite" hidden></div>
+      </div>
       <input type="email" id="cEmail" placeholder="E-mail (opcional)">
       <select id="cAval">
         <option value="Bom">🟢 Bom</option>
@@ -1514,7 +1542,7 @@
           <div id="oMatResultados" class="busca-orc-resultados" hidden></div>
         </div>
         <input type="number" id="oQtd" placeholder="Quantidade" min="1" value="1">
-        <button type="button" class="btn-p" onclick="addItemOrc()" style="margin-bottom:10px;">+ Adicionar ao orçamento</button>
+        <button type="button" class="btn-p btn-adicionar-item-orc" onclick="addItemOrc()" style="margin-bottom:10px;">+ Adicionar ao orçamento</button>
       </div>
       <button type="button" class="btn-p btn-orc-bloco" aria-controls="painelServicoOrc" aria-expanded="false" onclick="alternarPainelOrc('painelServicoOrc')">🔧 Adicionar serviço e mão de obra</button>
       <div id="painelServicoOrc" class="painel-orc" hidden>
@@ -1523,7 +1551,7 @@
           <span>R$</span>
           <input type="number" step="0.01" id="oSrvVal" placeholder="Valor da mão de obra">
         </div>
-        <button type="button" class="btn-p" onclick="adicionarServicoOrc()">+ Adicionar serviço ao orçamento</button>
+        <button type="button" class="btn-p btn-adicionar-item-orc" onclick="adicionarServicoOrc()">+ Adicionar serviço ao orçamento</button>
       </div>
       <button type="button" class="btn-p btn-orc-bloco" aria-controls="painelDescontoOrc" aria-expanded="false" onclick="alternarPainelOrc('painelDescontoOrc')">🏷️ Adicionar desconto (%)</button>
       <div id="painelDescontoOrc" class="painel-orc" hidden>
@@ -3486,8 +3514,166 @@ async function salvarAssinaturaEmpresa() {
     }
   }
 
+  var municipiosIbge = null;
+  var carregamentoMunicipiosIbge = null;
+  var erroMunicipiosIbge = false;
+  var indiceCidadeAtiva = -1;
+
+  function normalizarBuscaCidade(texto) {
+    return String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleUpperCase('pt-BR');
+  }
+
+  function fecharSugestoesCidade() {
+    document.getElementById('cCidadeResultados').hidden = true;
+    document.getElementById('cCidadeStatus').hidden = true;
+    var campo = document.getElementById('cCidade');
+    campo.setAttribute('aria-expanded', 'false');
+    campo.removeAttribute('aria-activedescendant');
+    indiceCidadeAtiva = -1;
+  }
+
+  function mostrarStatusCidade(texto, permitirTentar) {
+    var status = document.getElementById('cCidadeStatus');
+    status.replaceChildren(document.createTextNode(texto));
+    if (permitirTentar) {
+      var tentar = document.createElement('button');
+      tentar.type = 'button';
+      tentar.textContent = 'Tentar novamente';
+      tentar.addEventListener('click', function(evento) {
+        evento.stopPropagation();
+        erroMunicipiosIbge = false;
+        document.getElementById('cCidade').focus();
+        atualizarSugestoesCidade();
+      });
+      status.appendChild(tentar);
+    }
+    status.hidden = false;
+  }
+
+  function carregarMunicipiosIbge() {
+    if (carregamentoMunicipiosIbge || municipiosIbge) return;
+    carregamentoMunicipiosIbge = fetch('https://servicodados.ibge.gov.br/api/v1/localidades/municipios')
+      .then(function(resposta) {
+        if (!resposta.ok) throw new Error('IBGE retornou HTTP ' + resposta.status);
+        return resposta.json();
+      }).then(function(municipios) {
+        if (!Array.isArray(municipios) || !municipios.length) throw new Error('A lista de municípios do IBGE está vazia ou inválida.');
+        municipiosIbge = municipios.map(function(municipio) {
+          var micro = municipio.microrregiao;
+          var imediata = municipio['regiao-imediata'];
+          var uf = (micro && micro.mesorregiao && micro.mesorregiao.UF) ||
+            (imediata && imediata['regiao-intermediaria'] && imediata['regiao-intermediaria'].UF);
+          if (!municipio.nome || !uf || !/^[A-Z]{2}$/.test(uf.sigla || '')) {
+            throw new Error('O IBGE retornou um município sem nome ou UF.');
+          }
+          var rotulo = (municipio.nome + ' - ' + uf.sigla).toLocaleUpperCase('pt-BR');
+          return { rotulo: rotulo, busca: normalizarBuscaCidade(rotulo) };
+        }).sort(function(a, b) { return a.rotulo.localeCompare(b.rotulo, 'pt-BR'); });
+        erroMunicipiosIbge = false;
+      }).catch(function(erro) {
+        municipiosIbge = null;
+        erroMunicipiosIbge = true;
+        console.error('Não foi possível carregar municípios do IBGE:', erro);
+      }).finally(function() {
+        carregamentoMunicipiosIbge = null;
+        atualizarSugestoesCidade();
+      });
+  }
+
+  function selecionarCidadeCliente(cidade) {
+    document.getElementById('cCidade').value = cidade;
+    fecharSugestoesCidade();
+  }
+
+  function atualizarSugestoesCidade() {
+    var campo = document.getElementById('cCidade');
+    var lista = document.getElementById('cCidadeResultados');
+    var termo = normalizarBuscaCidade(campo.value.trim());
+    fecharSugestoesCidade();
+    lista.replaceChildren();
+    if (!termo || document.activeElement !== campo) return;
+    if (!municipiosIbge) {
+      if (erroMunicipiosIbge) {
+        mostrarStatusCidade('Não foi possível carregar as cidades do IBGE. Você pode digitá-la manualmente.', true);
+      } else {
+        mostrarStatusCidade('Carregando cidades do IBGE...', false);
+        carregarMunicipiosIbge();
+      }
+      return;
+    }
+    var encontradas = municipiosIbge.filter(function(municipio) {
+      return municipio.busca.indexOf(termo) !== -1;
+    });
+    encontradas.slice(0, 50).forEach(function(municipio, indice) {
+      var opcao = document.createElement('button');
+      opcao.type = 'button';
+      opcao.id = 'cCidadeOpcao' + indice;
+      opcao.className = 'busca-orc-opcao busca-cidade-opcao';
+      opcao.setAttribute('role', 'option');
+      opcao.setAttribute('aria-selected', 'false');
+      opcao.tabIndex = -1;
+      opcao.textContent = municipio.rotulo;
+      opcao.addEventListener('mousedown', function(evento) { evento.preventDefault(); });
+      opcao.addEventListener('click', function() { selecionarCidadeCliente(municipio.rotulo); });
+      lista.appendChild(opcao);
+    });
+    if (!encontradas.length) {
+      mostrarStatusCidade('Nenhuma cidade encontrada. Você pode digitá-la manualmente.', false);
+      return;
+    }
+    if (encontradas.length > 50) mostrarStatusCidade('Digite mais letras para refinar as sugestões.', false);
+    lista.hidden = false;
+    campo.setAttribute('aria-expanded', 'true');
+  }
+
+  function converterCampoClienteMaiusculo(evento) {
+    if (evento.isComposing) return;
+    var campo = evento.currentTarget;
+    var valor = campo.value;
+    var maiusculo = valor.toLocaleUpperCase('pt-BR');
+    if (valor === maiusculo) return;
+    var inicio = valor.slice(0, campo.selectionStart).toLocaleUpperCase('pt-BR').length;
+    var fim = valor.slice(0, campo.selectionEnd).toLocaleUpperCase('pt-BR').length;
+    campo.value = maiusculo;
+    campo.setSelectionRange(inicio, fim);
+  }
+
+  ['cNome', 'cEnd', 'cCidade', 'cObs'].forEach(function(id) {
+    var campo = document.getElementById(id);
+    campo.addEventListener('input', converterCampoClienteMaiusculo);
+    campo.addEventListener('compositionend', converterCampoClienteMaiusculo);
+  });
+
+  document.getElementById('cCidade').addEventListener('input', atualizarSugestoesCidade);
+  document.getElementById('cCidade').addEventListener('focus', atualizarSugestoesCidade);
+  document.getElementById('cCidade').addEventListener('keydown', function(evento) {
+    var lista = document.getElementById('cCidadeResultados');
+    var opcoes = lista.querySelectorAll('[role="option"]');
+    if (evento.key === 'Escape') {
+      fecharSugestoesCidade();
+    } else if (!lista.hidden && opcoes.length && (evento.key === 'ArrowDown' || evento.key === 'ArrowUp')) {
+      evento.preventDefault();
+      if (indiceCidadeAtiva >= 0) opcoes[indiceCidadeAtiva].setAttribute('aria-selected', 'false');
+      indiceCidadeAtiva = evento.key === 'ArrowDown'
+        ? (indiceCidadeAtiva + 1) % opcoes.length
+        : (indiceCidadeAtiva <= 0 ? opcoes.length - 1 : indiceCidadeAtiva - 1);
+      opcoes[indiceCidadeAtiva].setAttribute('aria-selected', 'true');
+      this.setAttribute('aria-activedescendant', opcoes[indiceCidadeAtiva].id);
+      opcoes[indiceCidadeAtiva].scrollIntoView({ block: 'nearest' });
+    } else if (evento.key === 'Enter' && !lista.hidden && indiceCidadeAtiva >= 0) {
+      evento.preventDefault();
+      selecionarCidadeCliente(opcoes[indiceCidadeAtiva].textContent);
+    }
+  });
+  document.getElementById('buscaCidadeCliente').addEventListener('focusout', function(evento) {
+    if (evento.relatedTarget && !this.contains(evento.relatedTarget)) fecharSugestoesCidade();
+  });
+  document.addEventListener('click', function(evento) {
+    if (!document.getElementById('buscaCidadeCliente').contains(evento.target)) fecharSugestoesCidade();
+  });
+
   function salvarCli() {
-    var nome = document.getElementById('cNome').value.trim();
+    var nome = document.getElementById('cNome').value.trim().toLocaleUpperCase('pt-BR');
     if (!nome) {
       alert('Digite o nome do cliente!');
       document.getElementById('cNome').focus();
@@ -3501,10 +3687,10 @@ async function salvarAssinaturaEmpresa() {
       ddd: document.getElementById('cDDD').value.trim() || '(47)',
       tel: document.getElementById('cTel').value.trim(),
       email: document.getElementById('cEmail').value.trim(),
-      cidade: document.getElementById('cCidade').value.trim(),
-      end: document.getElementById('cEnd').value.trim(),
+      cidade: document.getElementById('cCidade').value.trim().toLocaleUpperCase('pt-BR'),
+      end: document.getElementById('cEnd').value.trim().toLocaleUpperCase('pt-BR'),
       aval: document.getElementById('cAval').value,
-      obs: document.getElementById('cObs').value.trim()
+      obs: document.getElementById('cObs').value.trim().toLocaleUpperCase('pt-BR')
     };
     if (editandoId) {
       var idx = db.clientes.findIndex(function(c) { return c.id === editandoId; });
@@ -3521,6 +3707,7 @@ async function salvarAssinaturaEmpresa() {
   function editarCli(id) {
     var c = db.clientes.find(function(item) { return item.id === id; });
     if (!c) return;
+    fecharSugestoesCidade();
     editandoId = id;
     document.getElementById('tituloFormCli').innerText = '✏️ Editando Cliente';
     document.getElementById('cNome').value = c.nome;
@@ -3548,6 +3735,7 @@ async function salvarAssinaturaEmpresa() {
   }
 
   function limparFormCli() {
+    fecharSugestoesCidade();
     document.getElementById('cNome').value = '';
     document.getElementById('cTipoDocumento').value = 'CPF';
     document.getElementById('cDocumento').value = '';
@@ -4074,6 +4262,7 @@ function addMat() {
     }
     document.getElementById('oQtd').value = 1;
     renderOrc();
+    limparMaterialOrc();
   }
 
   function adicionarServicoOrc() {
@@ -5210,7 +5399,7 @@ function montarHTMLOrcamento(orc) {
       esc(campo.rotulo) + ':</strong> ' + esc(campo.valor) + '</p>';
   }).join('');
 
-  return '<div style="padding: 20px; background: #fff; color: #000; font-family: Arial, sans-serif;">' +
+  return '<div class="pdf-orcamento" style="padding: 20px; background: #fff; color: #000;">' +
     '<div class="pdf-header" style="border-bottom:3px solid #f59e0b;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;">' +
       '<div class="pdf-empresa" style="display:flex;align-items:flex-start;gap:12px;max-width:70%;">' +
         '<img src="data:image/jpeg;base64,' + LOGO_JPEG_BASE64 + '" alt="Logo JMAIA" style="width:88px;height:88px;object-fit:contain;border-radius:50%;">' +
@@ -5230,7 +5419,7 @@ function montarHTMLOrcamento(orc) {
     '<div class="pdf-box" style="border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;margin-bottom:15px;background:#f8fafc;"><h3 style="margin:0 0 6px 0;font-size:13px;color:#0f172a;text-transform:uppercase;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">DADOS DO CLIENTE</h3>' +
       linhasCliente +
     '</div>' +
-    '<table class="pdf-table" style="width:100%;border-collapse:collapse;margin-bottom:15px;font-size:13px;"><thead><tr><th style="background:#1e293b;color:#fff;text-align:left;padding:8px;">Descrição do Material / Serviço</th><th style="background:#1e293b;color:#fff;text-align:left;padding:8px;">Qtd</th><th style="background:#1e293b;color:#fff;text-align:left;padding:8px;">Unitário</th><th style="background:#1e293b;color:#fff;text-align:left;padding:8px;">Subtotal</th></tr></thead><tbody>' + linhasTabela + '</tbody></table>' +
+    '<table class="pdf-table" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-bottom:15px;font-size:13px;"><thead><tr><th style="width:52%;background:#1e293b;color:#fff;text-align:left;padding:8px;">Descrição do Material / Serviço</th><th style="width:12%;background:#1e293b;color:#fff;text-align:left;padding:8px;">Qtd</th><th style="width:18%;background:#1e293b;color:#fff;text-align:left;padding:8px;">Unitário</th><th style="width:18%;background:#1e293b;color:#fff;text-align:left;padding:8px;">Subtotal</th></tr></thead><tbody>' + linhasTabela + '</tbody></table>' +
     '<div class="pdf-total" style="text-align:right;font-size:18px;font-weight:bold;color:#0f172a;padding:10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;">' +
       '<div style="font-size:13px;font-weight:normal;">Subtotal: R$ ' + subtotalOrc.toFixed(2).replace('.', ',') + '</div>' +
       '<div style="font-size:13px;font-weight:normal;color:#b91c1c;">Desconto (' + descontoPercentual.toFixed(2).replace('.', ',') + '%): - R$ ' + descontoValor.toFixed(2).replace('.', ',') + '</div>' +
@@ -5244,9 +5433,39 @@ function montarHTMLOrcamento(orc) {
   '</div>';
 }
 
-function imprimirDocumentoPDF(orc) {
-  document.getElementById('areaImpressao').innerHTML = montarHTMLOrcamento(orc);
-  setTimeout(function() { window.print(); }, 200);
+var carregamentoFontesOrcamento = null;
+
+function carregarFontesOrcamento() {
+  if (carregamentoFontesOrcamento) return carregamentoFontesOrcamento;
+  carregamentoFontesOrcamento = Promise.resolve().then(function() {
+    if (!window.FONTES_CINZEL) throw new Error('Arquivo da fonte Cinzel não encontrado.');
+    return Promise.all(['regular', 'negrito'].map(function(tipo) {
+      var binario = atob(window.FONTES_CINZEL[tipo]);
+      var bytes = new Uint8Array(binario.length);
+      for (var i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+      var fonte = new FontFace('Cinzel', bytes.buffer, { weight: tipo === 'regular' ? '400' : '700' });
+      return fonte.load().then(function(carregada) {
+        document.fonts.add(carregada);
+        return bytes;
+      });
+    }));
+  }).catch(function(erro) {
+    carregamentoFontesOrcamento = null;
+    throw erro;
+  });
+  return carregamentoFontesOrcamento;
+}
+
+async function imprimirDocumentoPDF(orc) {
+  try {
+    await carregarFontesOrcamento();
+    document.getElementById('areaImpressao').innerHTML = montarHTMLOrcamento(orc);
+    await document.fonts.ready;
+    window.print();
+  } catch (erro) {
+    console.error('Erro ao preparar a fonte do orçamento:', erro);
+    alert('Não foi possível preparar a fonte do orçamento: ' + erro.message);
+  }
 }
   function enviarWhatsAppAtual() {
     var dados = capturarDadosOrcAtual();
@@ -5268,7 +5487,7 @@ function imprimirDocumentoPDF(orc) {
   }
 
 // Gerador de PDF 100% offline (sem bibliotecas externas)
-function criarBlobPDFOffline(orc) {
+function criarBlobPDFOffline(orc, fontes) {
   function limparTxt(t) {
     return String(t == null ? '' : t)
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -5287,6 +5506,36 @@ function criarBlobPDFOffline(orc) {
   var corTexto = '0.12 0.16 0.22';
   var corLaranja = '0.96 0.62 0.04';
   var corBorda = '0.78 0.82 0.87';
+  var contextoFonte = document.createElement('canvas').getContext('2d');
+
+  function larguraTexto(texto, fonte, tamanho) {
+    contextoFonte.font = (fonte === 'F2' ? '700' : '400') + ' ' + tamanho + 'px Cinzel';
+    return contextoFonte.measureText(texto).width;
+  }
+
+  function quebrarTextoOrcPDF(texto, largura) {
+    var palavras = String(texto || '').split(/\s+/);
+    var linhas = [];
+    var atual = '';
+    function cabe(valor) {
+      return larguraTexto(limparTxt(valor).replace(/\\([\\()])/g, '$1'), 'F1', 8.5) <= largura;
+    }
+    palavras.forEach(function(palavra) {
+      if (atual && !cabe(atual + ' ' + palavra)) {
+        linhas.push(atual);
+        atual = '';
+      }
+      while (palavra && !cabe(palavra)) {
+        var tamanho = 1;
+        while (tamanho < palavra.length && cabe(palavra.slice(0, tamanho + 1))) tamanho++;
+        linhas.push(palavra.slice(0, tamanho));
+        palavra = palavra.slice(tamanho);
+      }
+      if (palavra) atual += (atual ? ' ' : '') + palavra;
+    });
+    if (atual) linhas.push(atual);
+    return linhas.length ? linhas : [''];
+  }
 
   function textoPDF(texto, x, topo, fonte, tamanho, cor) {
     var y = 842 - topo - tamanho;
@@ -5295,8 +5544,8 @@ function criarBlobPDFOffline(orc) {
 
   function textoDireita(texto, direita, topo, fonte, tamanho, cor) {
     var valor = String(texto || '');
-    var larguraAprox = limparTxt(valor).length * tamanho * 0.52;
-    textoPDF(valor, direita - larguraAprox, topo, fonte, tamanho, cor);
+    var textoLimpo = limparTxt(valor).replace(/\\([\\()])/g, '$1');
+    textoPDF(valor, direita - larguraTexto(textoLimpo, fonte, tamanho), topo, fonte, tamanho, cor);
   }
 
   function retangulo(x, topo, largura, altura, preenchimento, contorno, espessura) {
@@ -5316,7 +5565,7 @@ function criarBlobPDFOffline(orc) {
   function iniciarPagina() {
     comandos = '';
     comandos += 'q\n42 770 m\n42 792.091 59.909 810 82 810 c\n104.091 810 122 792.091 122 770 c\n122 747.909 104.091 730 82 730 c\n59.909 730 42 747.909 42 770 c\nW\nn\n80 0 0 80 42 730 cm\n/ImLogo Do\nQ\n';
-    textoPDF('JMAIA INSTALACAO ELETRICA LTDA', 132, 38, 'F2', 15);
+    textoPDF('JMAIA INSTALACAO ELETRICA LTDA', 132, 38, 'F2', 13);
     textoPDF('CNPJ: 69.629.546/0001-02 | Joinville - SC', 132, 61, 'F1', 8);
     textoPDF('Tel / WhatsApp: (47) 98458-9424', 132, 75, 'F1', 8);
     textoPDF('E-mail: contato@jmaiainstalacaoeletrica.com', 132, 89, 'F1', 8);
@@ -5347,7 +5596,7 @@ function criarBlobPDFOffline(orc) {
   }
 
   function desenharLinhaTabela(descricao, quantidade, unitario, subtotal) {
-    var linhasDescricao = quebrarTextoPDF(descricao, 48);
+    var linhasDescricao = quebrarTextoOrcPDF(descricao, 236);
     var altura = Math.max(27, linhasDescricao.length * 11 + 10);
     if (topoTabela + altura > 766) novaPaginaContinua(true);
     if (indiceLinha % 2 === 1) retangulo(42, topoTabela, 511, altura, '0.97 0.98 0.99');
@@ -5366,7 +5615,7 @@ function criarBlobPDFOffline(orc) {
 
   var linhasCliente = [];
   camposClienteOrcamento(orc).forEach(function(campo) {
-    quebrarTextoPDF(campo.rotulo + ': ' + campo.valor, 90).forEach(function(linha) {
+    quebrarTextoOrcPDF(campo.rotulo + ': ' + campo.valor, 475).forEach(function(linha) {
       linhasCliente.push(linha);
     });
   });
@@ -5437,7 +5686,7 @@ function criarBlobPDFOffline(orc) {
   topoTabela += alturaTotal + 24;
 
   if (orc.obs) {
-    var observacoes = quebrarTextoPDF('Observacoes: ' + orc.obs, 90);
+    var observacoes = quebrarTextoOrcPDF('Observacoes: ' + orc.obs, 475);
     var alturaObs = 30 + observacoes.length * 12;
     if (topoTabela + alturaObs > 766) novaPaginaContinua(false);
     retangulo(42, topoTabela, 511, alturaObs, '0.97 0.98 0.99', corBorda, 0.8);
@@ -5460,6 +5709,10 @@ function criarBlobPDFOffline(orc) {
   var numeroFonteRegular = 3 + paginas.length * 2;
   var numeroFonteNegrito = numeroFonteRegular + 1;
   var numeroImagemLogo = numeroFonteNegrito + 1;
+  var numeroDescritorRegular = numeroImagemLogo + 1;
+  var numeroArquivoRegular = numeroImagemLogo + 2;
+  var numeroDescritorNegrito = numeroImagemLogo + 3;
+  var numeroArquivoNegrito = numeroImagemLogo + 4;
   var logoBinario = atob(LOGO_JPEG_BASE64);
   var logoHex = '';
   for (var indiceLogo = 0; indiceLogo < logoBinario.length; indiceLogo++) {
@@ -5480,9 +5733,36 @@ function criarBlobPDFOffline(orc) {
       numeroConteudo + ' 0 obj\n<< /Length ' + conteudo.length + ' >>\nstream\n' + conteudo + 'endstream\nendobj\n'
     );
   });
-  objetos.push(numeroFonteRegular + ' 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n');
-  objetos.push(numeroFonteNegrito + ' 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n');
+  function objetoFonte(numero, nome, descritor, fonte) {
+    var larguras = [];
+    for (var codigo = 32; codigo <= 126; codigo++) {
+      larguras.push(Math.round(larguraTexto(String.fromCharCode(codigo), fonte, 1000)));
+    }
+    return numero + ' 0 obj\n<< /Type /Font /Subtype /TrueType /BaseFont /' + nome +
+      ' /FirstChar 32 /LastChar 126 /Widths [' + larguras.join(' ') +
+      '] /Encoding /WinAnsiEncoding /FontDescriptor ' + descritor + ' 0 R >>\nendobj\n';
+  }
+
+  function objetoDescritor(numero, nome, arquivo) {
+    return numero + ' 0 obj\n<< /Type /FontDescriptor /FontName /' + nome +
+      ' /Flags 32 /FontBBox [-500 -500 2000 2000] /ItalicAngle 0 /Ascent 1000 /Descent -250' +
+      ' /CapHeight 700 /StemV 80 /FontFile2 ' + arquivo + ' 0 R >>\nendobj\n';
+  }
+
+  function objetoArquivoFonte(numero, bytes) {
+    var hex = '';
+    for (var j = 0; j < bytes.length; j++) hex += ('0' + bytes[j].toString(16)).slice(-2);
+    return numero + ' 0 obj\n<< /Length ' + (hex.length + 1) + ' /Length1 ' + bytes.length +
+      ' /Filter /ASCIIHexDecode >>\nstream\n' + hex + '>\nendstream\nendobj\n';
+  }
+
+  objetos.push(objetoFonte(numeroFonteRegular, 'Cinzel-Regular', numeroDescritorRegular, 'F1'));
+  objetos.push(objetoFonte(numeroFonteNegrito, 'Cinzel-Bold', numeroDescritorNegrito, 'F2'));
   objetos.push(numeroImagemLogo + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width 1254 /Height 1254 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ' + (logoHex.length + 1) + ' >>\nstream\n' + logoHex + '>\nendstream\nendobj\n');
+  objetos.push(objetoDescritor(numeroDescritorRegular, 'Cinzel-Regular', numeroArquivoRegular));
+  objetos.push(objetoArquivoFonte(numeroArquivoRegular, fontes[0]));
+  objetos.push(objetoDescritor(numeroDescritorNegrito, 'Cinzel-Bold', numeroArquivoNegrito));
+  objetos.push(objetoArquivoFonte(numeroArquivoNegrito, fontes[1]));
 
   var pdf = '%PDF-1.4\n';
   var offsets = [];
@@ -5507,7 +5787,8 @@ async function dispararWhatsApp(orc) {
       orc.data = new Date().toLocaleDateString('pt-BR');
     }
 
-    var pdfBlob = criarBlobPDFOffline(orc);
+    var fontes = await carregarFontesOrcamento();
+    var pdfBlob = criarBlobPDFOffline(orc, fontes);
     if (!pdfBlob || pdfBlob.size === 0) {
       throw new Error('Não foi possível montar o arquivo PDF do orçamento.');
     }
