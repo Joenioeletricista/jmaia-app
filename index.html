@@ -5461,7 +5461,8 @@ function carregarFontesOrcamento() {
     }));
   }).catch(function(erro) {
     carregamentoFontesOrcamento = null;
-    throw erro;
+    console.warn('Fonte Cinzel indisponível; usando fonte padrão no orçamento:', erro);
+    return null;
   });
   return carregamentoFontesOrcamento;
 }
@@ -5470,11 +5471,11 @@ async function imprimirDocumentoPDF(orc) {
   try {
     await carregarFontesOrcamento();
     document.getElementById('areaImpressao').innerHTML = montarHTMLOrcamento(orc);
-    await document.fonts.ready;
+    if (document.fonts) await document.fonts.ready;
     window.print();
   } catch (erro) {
-    console.error('Erro ao preparar a fonte do orçamento:', erro);
-    alert('Não foi possível preparar a fonte do orçamento: ' + erro.message);
+    console.error('Erro ao preparar a impressão do orçamento:', erro);
+    alert('Não foi possível preparar a impressão do orçamento: ' + erro.message);
   }
 }
   function enviarWhatsAppAtual() {
@@ -5519,7 +5520,8 @@ function criarBlobPDFOffline(orc, fontes) {
   var contextoFonte = document.createElement('canvas').getContext('2d');
 
   function larguraTexto(texto, fonte, tamanho) {
-    contextoFonte.font = (fonte === 'F2' ? '700' : '400') + ' ' + tamanho + 'px Cinzel';
+    contextoFonte.font = (fonte === 'F2' ? '700' : '400') + ' ' + tamanho + 'px ' +
+      (fontes ? 'Cinzel' : 'Arial, Helvetica, sans-serif');
     return contextoFonte.measureText(texto).width;
   }
 
@@ -5766,13 +5768,20 @@ function criarBlobPDFOffline(orc, fontes) {
       ' /Filter /ASCIIHexDecode >>\nstream\n' + hex + '>\nendstream\nendobj\n';
   }
 
-  objetos.push(objetoFonte(numeroFonteRegular, 'Cinzel-Regular', numeroDescritorRegular, 'F1'));
-  objetos.push(objetoFonte(numeroFonteNegrito, 'Cinzel-Bold', numeroDescritorNegrito, 'F2'));
+  if (fontes) {
+    objetos.push(objetoFonte(numeroFonteRegular, 'Cinzel-Regular', numeroDescritorRegular, 'F1'));
+    objetos.push(objetoFonte(numeroFonteNegrito, 'Cinzel-Bold', numeroDescritorNegrito, 'F2'));
+  } else {
+    objetos.push(numeroFonteRegular + ' 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n');
+    objetos.push(numeroFonteNegrito + ' 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n');
+  }
   objetos.push(numeroImagemLogo + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width 1254 /Height 1254 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ' + (logoHex.length + 1) + ' >>\nstream\n' + logoHex + '>\nendstream\nendobj\n');
-  objetos.push(objetoDescritor(numeroDescritorRegular, 'Cinzel-Regular', numeroArquivoRegular));
-  objetos.push(objetoArquivoFonte(numeroArquivoRegular, fontes[0]));
-  objetos.push(objetoDescritor(numeroDescritorNegrito, 'Cinzel-Bold', numeroArquivoNegrito));
-  objetos.push(objetoArquivoFonte(numeroArquivoNegrito, fontes[1]));
+  if (fontes) {
+    objetos.push(objetoDescritor(numeroDescritorRegular, 'Cinzel-Regular', numeroArquivoRegular));
+    objetos.push(objetoArquivoFonte(numeroArquivoRegular, fontes[0]));
+    objetos.push(objetoDescritor(numeroDescritorNegrito, 'Cinzel-Bold', numeroArquivoNegrito));
+    objetos.push(objetoArquivoFonte(numeroArquivoNegrito, fontes[1]));
+  }
 
   var pdf = '%PDF-1.4\n';
   var offsets = [];
