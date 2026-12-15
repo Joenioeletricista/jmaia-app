@@ -61,6 +61,9 @@
   #modalFotoMaterial::backdrop { background: rgba(15, 23, 42, 0.75); }
   #modalFotoMaterial img { display: block; max-width: 100%; max-height: 65vh; margin: 0 auto 12px; border-radius: 10px; object-fit: contain; }
   .documento-cliente { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; width: 100%; margin-bottom: 10px; }
+  .documento-cliente.com-cnpj { grid-template-columns: 90px minmax(0, 1fr) auto; }
+  .btn-buscar-cnpj { width: auto; margin: 0; padding: 0 12px; height: 40px; background: #2563eb; color: #fff; border: 0; border-radius: 8px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+  .btn-buscar-cnpj:disabled { opacity: .6; cursor: wait; }
   .documento-cliente select,
   .documento-cliente input { margin: 0; min-width: 0; height: 40px; }
   .relatorio-cliente-info { margin-top: 8px; padding: 10px; border-left: 4px solid #f59e0b; border-radius: 6px; background: #0f172a; color: #cbd5e1; font-size: 13px; line-height: 1.6; }
@@ -1360,7 +1363,6 @@
     <button type="button" class="tab-btn" id="tab-ag" onclick="aba('ag', this)">📅 Agenda (<span id="nAgTab">0</span>)</button>
     <button type="button" class="tab-btn" id="tab-relatorio" onclick="aba('relatorio', this)">📋 Relatório Técnico</button>
     <button type="button" class="tab-btn" id="tab-ferr" onclick="aba('ferr', this)">🛠️ Ferramenta</button>
-    <button type="button" class="tab-btn" id="tab-taxa" onclick="aba('taxa', this)">🚗 Deslocamento</button>
     <button type="button" class="tab-btn" id="tab-more" onclick="toggleMenuMais()">••• Mais</button>
   </div>
   <div class="mobile-more-menu" id="menuMaisMobile" hidden>
@@ -1369,7 +1371,6 @@
     <button type="button" onclick="abrirModuloMobile('ag')">📅<br>Agenda</button>
     <button type="button" onclick="abrirModuloMobile('relatorio')">📋<br>Relatório Técnico</button>
     <button type="button" onclick="abrirModuloMobile('ferr')">🛠️<br>Ferramenta</button>
-    <button type="button" onclick="abrirModuloMobile('taxa')">🚗<br>Deslocamento</button>
   </div>
 
   <div id="sec-inicio" class="secao ativa">
@@ -1507,11 +1508,15 @@
           <option value="CNPJ">CNPJ</option>
         </select>
         <input type="text" id="cDocumento" maxlength="14" placeholder="CPF" inputmode="numeric" oninput="mascaraDocumentoCliente(this)">
+        <button type="button" id="btnBuscarCnpj" class="btn-buscar-cnpj" onclick="buscarCnpjCliente()" hidden>🔍 Buscar CNPJ</button>
       </div>
+      <div id="cCnpjStatus" class="busca-cidade-status" role="status" aria-live="polite" hidden></div>
       <div class="tel-group">
         <input type="tel" id="cDDD" class="input-ddd" maxlength="4" value="(47)" placeholder="DDD" aria-label="Código DDD do cliente" title="Código DDD editável" inputmode="numeric" onfocus="this.select()" oninput="mascaraDDD(this)">
         <input type="tel" id="cTel" class="input-num" maxlength="10" placeholder="99999-8888" oninput="mascaraNumero(this)">
       </div>
+      <input type="text" id="cCep" maxlength="9" placeholder="CEP (opcional)" inputmode="numeric" autocomplete="postal-code" oninput="mascaraCepCliente(this)">
+      <div id="cCepStatus" class="busca-cidade-status" role="status" aria-live="polite" hidden></div>
       <input type="text" id="cEnd" placeholder="Endereço / Bairro">
       <div id="buscaCidadeCliente" class="busca-cidade">
         <input type="text" id="cCidade" placeholder="Cidade (ex: Joinville)" autocomplete="off" role="combobox" aria-label="Cidade do cliente" aria-autocomplete="list" aria-controls="cCidadeResultados" aria-expanded="false">
@@ -3254,10 +3259,9 @@ async function salvarAssinaturaEmpresa() {
       fin: 'tab-fin',
       ag: 'tab-ag',
       relatorio: 'tab-relatorio',
-      ferr: 'tab-ferr',
-      taxa: 'tab-taxa'
+      ferr: 'tab-ferr'
     };
-    aba(nome, document.getElementById(botoes[nome] || 'tab-more'));
+    aba(nome, nome === 'taxa' ? null : document.getElementById(botoes[nome] || 'tab-more'));
   }
 
   function atualizarClientesRelatorio() {
@@ -4129,6 +4133,58 @@ async function salvarAssinaturaEmpresa() {
     campo.value = '';
     campo.placeholder = tipo;
     campo.maxLength = tipo === 'CPF' ? 14 : 18;
+    document.getElementById('btnBuscarCnpj').hidden = tipo !== 'CNPJ';
+    document.querySelector('.documento-cliente').classList.toggle('com-cnpj', tipo === 'CNPJ');
+    statusCnpj('');
+    ultimoCnpjConsultado = '';
+  }
+
+  var ultimoCnpjConsultado = '';
+
+  function statusCnpj(texto) {
+    var el = document.getElementById('cCnpjStatus');
+    el.textContent = texto;
+    el.hidden = !texto;
+  }
+
+  async function buscarCnpjCliente() {
+    var cnpj = document.getElementById('cDocumento').value.replace(/\D/g, '');
+    if (cnpj.length !== 14) { statusCnpj('❌ Informe os 14 dígitos do CNPJ.'); return; }
+    var botao = document.getElementById('btnBuscarCnpj');
+    botao.disabled = true;
+    ultimoCnpjConsultado = cnpj;
+    statusCnpj('Buscando CNPJ...');
+    try {
+      var resp = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + cnpj);
+      if (!resp.ok) { statusCnpj(resp.status === 404 || resp.status === 400 ? '❌ CNPJ não encontrado' : '❌ Não foi possível consultar o CNPJ agora.'); return; }
+      var d = await resp.json();
+      if (document.getElementById('cDocumento').value.replace(/\D/g, '') !== cnpj) return;
+      var nome = String(d.nome_fantasia || d.razao_social || '').trim();
+      if (nome) document.getElementById('cNome').value = nome.toLocaleUpperCase('pt-BR');
+      var fone = String(d.ddd_telefone_1 || '').replace(/\D/g, '');
+      if (fone.length >= 10) {
+        var campoDDD = document.getElementById('cDDD');
+        campoDDD.value = fone.substring(0, 2);
+        mascaraDDD(campoDDD);
+        var campoTel = document.getElementById('cTel');
+        campoTel.value = fone.substring(2);
+        mascaraNumero(campoTel);
+      }
+      var endereco = [
+        [d.descricao_tipo_de_logradouro, d.logradouro].filter(Boolean).join(' ').trim(),
+        d.numero,
+        d.bairro
+      ].map(function(p) { return String(p || '').trim(); }).filter(Boolean).join(', ');
+      if (endereco) document.getElementById('cEnd').value = endereco.toLocaleUpperCase('pt-BR');
+      if (d.municipio) document.getElementById('cCidade').value = String(d.municipio).trim();
+      if (d.email) document.getElementById('cEmail').value = String(d.email).trim().toLowerCase();
+      statusCnpj('✅ Dados preenchidos!');
+    } catch (erro) {
+      console.error('Erro ao consultar CNPJ:', erro);
+      statusCnpj('❌ Não foi possível consultar o CNPJ agora.');
+    } finally {
+      botao.disabled = false;
+    }
   }
 
   function mascaraDocumentoCliente(el) {
@@ -4147,6 +4203,58 @@ async function salvarAssinaturaEmpresa() {
       else if (digitos.length > 5) el.value = digitos.replace(/(\d{2})(\d{3})(\d{1,3})/, '$1.$2.$3');
       else if (digitos.length > 2) el.value = digitos.replace(/(\d{2})(\d{1,3})/, '$1.$2');
       else el.value = digitos;
+    }
+    if (tipo === 'CNPJ' && digitos.length === 14 && digitos !== ultimoCnpjConsultado) buscarCnpjCliente();
+    if (tipo === 'CPF') {
+      if (digitos.length < 11) statusCnpj('');
+      else statusCnpj(cpfValido(digitos) ? '✅ CPF válido' : '❌ CPF inválido — confira os números.');
+    }
+  }
+
+  function cpfValido(cpf) {
+    if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
+    for (var t = 9; t < 11; t++) {
+      var soma = 0;
+      for (var i = 0; i < t; i++) soma += Number(cpf[i]) * (t + 1 - i);
+      var dv = (soma * 10) % 11 % 10;
+      if (dv !== Number(cpf[t])) return false;
+    }
+    return true;
+  }
+
+  var ultimoCepConsultado = '';
+
+  function statusCep(texto) {
+    var el = document.getElementById('cCepStatus');
+    el.textContent = texto;
+    el.hidden = !texto;
+  }
+
+  function mascaraCepCliente(el) {
+    var d = el.value.replace(/\D/g, '').substring(0, 8);
+    el.value = d.length > 5 ? d.substring(0, 5) + '-' + d.substring(5) : d;
+    if (d.length < 8) { statusCep(''); ultimoCepConsultado = ''; return; }
+    if (d !== ultimoCepConsultado) buscarCepCliente(d);
+  }
+
+  async function buscarCepCliente(cep) {
+    ultimoCepConsultado = cep;
+    statusCep('Buscando CEP...');
+    try {
+      var resp = await fetch('https://viacep.com.br/ws/' + cep + '/json/');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      var d = await resp.json();
+      if (document.getElementById('cCep').value.replace(/\D/g, '') !== cep) return;
+      if (d.erro) { statusCep('❌ CEP não encontrado'); return; }
+      var endereco = [d.logradouro, d.bairro].map(function(p) { return String(p || '').trim(); }).filter(Boolean).join(', ');
+      if (endereco) document.getElementById('cEnd').value = endereco.toLocaleUpperCase('pt-BR');
+      if (d.localidade) document.getElementById('cCidade').value = String(d.localidade).trim();
+      statusCep('✅ Endereço preenchido! Complete com o número.');
+      document.getElementById('cEnd').focus();
+    } catch (erro) {
+      console.error('Erro ao consultar CEP:', erro);
+      ultimoCepConsultado = '';
+      statusCep('❌ Não foi possível consultar o CEP agora.');
     }
   }
 
@@ -4343,9 +4451,16 @@ async function salvarAssinaturaEmpresa() {
       email: document.getElementById('cEmail').value.trim(),
       cidade: document.getElementById('cCidade').value.trim().toLocaleUpperCase('pt-BR'),
       end: document.getElementById('cEnd').value.trim().toLocaleUpperCase('pt-BR'),
+      cep: document.getElementById('cCep').value.trim(),
       aval: document.getElementById('cAval').value,
       obs: document.getElementById('cObs').value.trim().toLocaleUpperCase('pt-BR')
     };
+    var docDigitos = cliente.documento.replace(/\D/g, '');
+    if (cliente.tipoDocumento === 'CPF' && docDigitos && !cpfValido(docDigitos) &&
+        !confirm('O CPF informado é inválido. Deseja salvar mesmo assim?')) {
+      document.getElementById('cDocumento').focus();
+      return;
+    }
     if (!editandoId) {
       if (!verificarCadastrosCarregados()) return;
       var telefone = telefoneCadastro(cliente.ddd, cliente.tel);
@@ -4387,6 +4502,8 @@ async function salvarAssinaturaEmpresa() {
     document.getElementById('cEmail').value = c.email;
     document.getElementById('cCidade').value = c.cidade;
     document.getElementById('cEnd').value = c.end;
+    document.getElementById('cCep').value = c.cep || '';
+    statusCep('');
     document.getElementById('cAval').value = c.aval;
     document.getElementById('cObs').value = c.obs;
     document.getElementById('btnSalvarCli').innerText = 'Atualizar Cliente';
@@ -4413,6 +4530,9 @@ async function salvarAssinaturaEmpresa() {
     document.getElementById('cEmail').value = '';
     document.getElementById('cCidade').value = '';
     document.getElementById('cEnd').value = '';
+    document.getElementById('cCep').value = '';
+    statusCep('');
+    ultimoCepConsultado = '';
     document.getElementById('cAval').value = 'Bom';
     document.getElementById('cObs').value = '';
   }
