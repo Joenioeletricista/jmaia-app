@@ -182,6 +182,8 @@
   .item { background: #0f172a; padding: 12px; border-radius: 6px; margin-bottom: 8px; border-left: 4px solid #f59e0b; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
   .baixo { border-left-color: #ef4444; }
   .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; margin-left: 6px; }
+  .aviso-duplicados { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: bold; margin-bottom: 10px; }
+  .selo-duplicado { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 4px; padding: 2px 6px; font-size: 11px; font-weight: bold; margin-top: 4px; }
   .av-bom { background: rgba(16, 185, 129, 0.2); color: #10b981; }
   .av-regular { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
   .av-ruim { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
@@ -4438,6 +4440,34 @@ async function salvarAssinaturaEmpresa() {
     return numero;
   }
 
+  function nomeExatoCadastro(nome) {
+    return String(nome || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+  }
+
+  function chavesDuplicidadeCliente(c) {
+    return {
+      'CPF/CNPJ': String(c.documento || '').replace(/\D/g, ''),
+      'telefone': telefoneCadastro(c.ddd, c.tel),
+      'nome': nomeExatoCadastro(c.nome)
+    };
+  }
+
+  // Campos em que o cliente coincide com outro já cadastrado (ignorando o próprio id).
+  function camposDuplicadosCliente(cliente) {
+    var chaves = chavesDuplicidadeCliente(cliente);
+    var achados = [];
+    db.clientes.forEach(function(outro) {
+      if (String(outro.id) === String(cliente.id)) return;
+      var chavesOutro = chavesDuplicidadeCliente(outro);
+      Object.keys(chaves).forEach(function(campo) {
+        if (chaves[campo] && chaves[campo] === chavesOutro[campo]) {
+          achados.push({ campo: campo, outro: outro });
+        }
+      });
+    });
+    return achados;
+  }
+
   function verificarCadastrosCarregados() {
     if (cadastrosCarregados) return true;
     alert('Aguarde o carregamento dos cadastros antes de salvar. Verifique a conexão se o problema continuar.');
@@ -4615,25 +4645,20 @@ async function salvarAssinaturaEmpresa() {
       aval: document.getElementById('cAval').value,
       obs: document.getElementById('cObs').value.trim().toLocaleUpperCase('pt-BR')
     };
+    if (!verificarCadastrosCarregados()) return;
+    var duplicidades = camposDuplicadosCliente(cliente);
+    if (duplicidades.length) {
+      alert('Cadastro duplicado! Não foi possível salvar.\n\n' + duplicidades.map(function(d) {
+        return '• ' + d.campo + ' já cadastrado no cliente "' + d.outro.nome + '"';
+      }).join('\n'));
+      document.getElementById({ 'CPF/CNPJ': 'cDocumento', 'telefone': 'cTel', 'nome': 'cNome' }[duplicidades[0].campo]).focus();
+      return;
+    }
     var docDigitos = cliente.documento.replace(/\D/g, '');
     if (cliente.tipoDocumento === 'CPF' && docDigitos && !cpfValido(docDigitos) &&
         !confirm('O CPF informado é inválido. Deseja salvar mesmo assim?')) {
       document.getElementById('cDocumento').focus();
       return;
-    }
-    if (!editandoId) {
-      if (!verificarCadastrosCarregados()) return;
-      var telefone = telefoneCadastro(cliente.ddd, cliente.tel);
-      var duplicado = db.clientes.find(function(c) {
-        return normalizarNomeCadastro(c.nome) === normalizarNomeCadastro(cliente.nome) ||
-          (telefone && telefoneCadastro(c.ddd, c.tel) === telefone);
-      });
-      if (duplicado) {
-        if (confirm('O cliente "' + duplicado.nome + '" já está cadastrado com este nome ou telefone. Deseja carregar seus dados para edição?')) {
-          editarCli(duplicado.id);
-        }
-        return;
-      }
     }
     if (editandoId) {
       var idx = db.clientes.findIndex(function(c) { return c.id === editandoId; });
@@ -4715,6 +4740,19 @@ async function salvarAssinaturaEmpresa() {
     });
     document.getElementById('nCli').innerText = db.clientes.length;
     lista.innerHTML = '';
+    var repetidos = {};
+    db.clientes.forEach(function(c) {
+      camposDuplicadosCliente(c).forEach(function(d) {
+        (repetidos[c.id] = repetidos[c.id] || []).push(d.campo);
+      });
+    });
+    var qtdRepetidos = Object.keys(repetidos).length;
+    if (qtdRepetidos) {
+      var aviso = document.createElement('div');
+      aviso.className = 'aviso-duplicados';
+      aviso.textContent = '⚠️ ' + qtdRepetidos + ' cadastro(s) repetido(s) encontrado(s) no banco. Revise os itens marcados e exclua ou corrija os duplicados.';
+      lista.appendChild(aviso);
+    }
     if (filtrados.length === 0) {
       lista.innerHTML = '<p style="color:#94a3b8; font-size:13px; text-align:center;">Nenhum cliente encontrado.</p>';
       return;
@@ -4725,6 +4763,7 @@ async function salvarAssinaturaEmpresa() {
       div.className = 'item';
       div.innerHTML = '<div style="flex:1;">' +
         '<div><strong>' + dsEsc(c.nome) + '</strong><span class="badge ' + classeAv + '">' + dsEsc(c.aval) + '</span></div>' +
+         (repetidos[c.id] ? '<div class="selo-duplicado">⚠️ Cadastro duplicado (' + dsEsc(repetidos[c.id].filter(function(v, i, a) { return a.indexOf(v) === i; }).join(', ')) + ')</div>' : '') +
         (c.documento ? '<div class="dados-secundarios-cliente" style="font-size:12px; margin-top:2px;">' + dsEsc(c.tipoDocumento || 'CPF') + ': ' + dsEsc(c.documento) + '</div>' : '') +
         '<div class="dados-secundarios-cliente" style="font-size:13px; margin-top:4px;">' +
         (c.tel ? '📞 ' + dsEsc(c.ddd) + ' ' + dsEsc(c.tel) : '') +
