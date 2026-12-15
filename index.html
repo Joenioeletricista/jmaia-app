@@ -1044,10 +1044,16 @@
       font-size: 14px;
       font-weight: bold;
     }
-    .documento-cliente {
+    .documento-cliente,
+    .documento-cliente.com-cnpj {
       grid-template-columns: 90px minmax(0, 1fr);
       gap: 8px;
     }
+    .documento-cliente .btn-buscar-cnpj {
+      grid-column: 1 / -1;
+      width: 100%;
+    }
+    .documento-cliente .btn-buscar-cnpj[hidden] { display: none; }
     .relatorio-acoes {
       grid-template-columns: 1fr;
     }
