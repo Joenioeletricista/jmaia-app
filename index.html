@@ -1495,6 +1495,7 @@
           <strong>Deslocamento</strong><small>Rotas e custos de viagem</small>
         </button>
       </div>
+      <button type="button" id="btnEnviarLocaisNuvem" class="btn-bkp" style="width:100%;margin-top:12px;" onclick="enviarClientesLocaisParaNuvem()">☁️ Enviar dados locais para nuvem</button>
     </div>
   </div>
 
@@ -2135,6 +2136,11 @@
   let cadastrosCarregados = false;
   let firestoreSalvando = false;
   let agendamentosRef = null;
+  let clientesRef = null;
+  let clientesLegados = [];
+  let colecaoClientesCarregada = false;
+  let migrandoClientes = false;
+  let clientesNaNuvem = {};
   let deslocamentosRef = null;
   let deslocamentos = [];
   let taxaDeslocamentoOrc = 0;
@@ -2221,6 +2227,8 @@
       escutarAgendamentos();
       deslocamentosRef = firestoreDB.collection('deslocamentos');
       escutarDeslocamentos();
+      clientesRef = firestoreDB.collection('clientes');
+      escutarClientes();
       var metadadosConexao = null;
       var falhaConexao = false;
 
@@ -2250,14 +2258,19 @@
 
       firestoreSistemaRef.onSnapshot(function(snapshot) {
         var agendaAtual = Array.isArray(db.agenda) ? db.agenda : [];
+        var clientesAtual = Array.isArray(db.clientes) ? db.clientes : [];
         if (snapshot.exists) {
           var dados = snapshot.data() || {};
           agendaLegada = Array.isArray(dados.agenda) ? dados.agenda : [];
+          clientesLegados = Array.isArray(dados.clientes) ? dados.clientes : [];
           db = dados;
           normalizarDB();
           // A agenda vem da coleção "agendamentos"; o campo antigo só serve para migração.
           db.agenda = agendaAtual;
+          // Os clientes vêm da coleção "clientes"; o campo antigo só serve para migração.
+          db.clientes = colecaoClientesCarregada ? clientesAtual : clientesLegados.slice();
           migrarAgendaLegada();
+          migrarClientesLegados();
         } else {
           firestoreSistemaRef.set(dadosParaNuvem(), { merge: true }).catch(function(erro) {
             console.error('Erro ao criar o documento na nuvem:', erro);
@@ -2315,7 +2328,8 @@
     if (!Array.isArray(db.historico)) db.historico = db.orcamentos.slice();
     if (!Array.isArray(db.financeiro)) db.financeiro = [];
     if (!Array.isArray(db.agenda)) db.agenda = [];
-    if (!db.deslocamentoConfig || typeof db.deslocamentoConfig !== 'object') db.deslocamentoConfig = {}; db.relatoriosTecnicos = [];
+    if (!db.deslocamentoConfig || typeof db.deslocamentoConfig !== 'object') db.deslocamentoConfig = {};
+    if (!Array.isArray(db.relatoriosTecnicos)) db.relatoriosTecnicos = [];
     db.assinaturaEmpresa = serializarTracosAssinaturaEmpresa(
       normalizarTracosAssinaturaEmpresa(db.assinaturaEmpresa)
     );
@@ -2326,7 +2340,148 @@
   function dadosParaNuvem() {
     var dados = Object.assign({}, normalizarDB());
     delete dados.agenda;
+    // Clientes ficam na coleção "clientes"; o campo antigo só permanece até a migração terminar.
+    delete dados.clientes;
     return dados;
+  }
+
+  // Botão temporário: envia os clientes do localStorage deste aparelho para a coleção "clientes".
+  async function enviarClientesLocaisParaNuvem() {
+    if (!clientesRef) { alert('Sem conexão com o Firebase. Tente novamente em instantes.'); return; }
+    var botao = document.getElementById('btnEnviarLocaisNuvem');
+    var locais = [];
+    function coletar(lista) { if (Array.isArray(lista)) lista.forEach(function(c) { if (c && typeof c === 'object' && c.nome) locais.push(c); }); }
+    try {
+      var texto = localStorage.getItem('jmaia_eletrica_db');
+      if (texto) coletar((JSON.parse(texto) || {}).clientes);
+      ['clientes', 'jmaia_clientes', 'jmaia_eletrica_clientes'].forEach(function(chave) {
+        var t = localStorage.getItem(chave);
+        if (!t) return;
+        try { coletar(JSON.parse(t)); } catch (e) {}
+      });
+    } catch (erro) {
+      console.error('Erro ao ler os clientes locais:', erro);
+      alert('Não foi possível ler os dados locais deste aparelho.');
+      return;
+    }
+    if (!locais.length) { alert('Nenhum cliente encontrado no armazenamento local deste aparelho.'); return; }
+
+    var vistos = {};
+    var base = Date.now();
+    var unicos = [];
+    locais.forEach(function(c, i) {
+      var cliente = JSON.parse(JSON.stringify(c));
+      if (cliente.id === undefined || cliente.id === null || cliente.id === '') cliente.id = base + i;
+      var chave = String(cliente.id);
+      if (vistos[chave]) return;
+      vistos[chave] = true;
+      unicos.push(cliente);
+    });
+
+    if (botao) botao.disabled = true;
+    try {
+      await Promise.all(unicos.map(function(c) {
+        return clientesRef.doc('CLI_' + c.id).set(c, { merge: true });
+      }));
+      alert('✅ ' + unicos.length + ' cliente(s) deste aparelho enviados para a nuvem!');
+    } catch (erro) {
+      console.error('Erro ao enviar clientes locais:', erro);
+      alert('Não foi possível enviar os clientes para a nuvem: ' + (erro.message || erro));
+    } finally {
+      if (botao) botao.disabled = false;
+    }
+  }
+
+  function idDocCliente(c) { return 'CLI_' + c.id; }
+
+  function assinaturaCliente(c) {
+    var limpo = JSON.parse(JSON.stringify(c));
+    return JSON.stringify(Object.keys(limpo).sort().map(function(k) { return [k, limpo[k]]; }));
+  }
+
+  function falhaClientes(erro) {
+    console.error('Erro na coleção clientes:', erro);
+    alert('Não foi possível sincronizar os clientes com a nuvem. Verifique sua conexão e as regras do Firestore para a coleção "clientes".');
+  }
+
+  // Grava na coleção "clientes" (documentos CLI_<timestamp>) o que mudou e apaga o que foi removido.
+  function sincronizarClientes() {
+    if (!clientesRef) return Promise.resolve(true);
+    var operacoes = [];
+    var atuais = {};
+    db.clientes.forEach(function(c) {
+      if (!c || c.id === undefined || c.id === null) return;
+      var docId = idDocCliente(c);
+      atuais[docId] = true;
+      var assinatura = assinaturaCliente(c);
+      if (clientesNaNuvem[docId] === assinatura) return;
+      operacoes.push(clientesRef.doc(docId).set(JSON.parse(JSON.stringify(c))).then(function() {
+        clientesNaNuvem[docId] = assinatura;
+      }));
+    });
+    if (colecaoClientesCarregada) {
+      Object.keys(clientesNaNuvem).forEach(function(docId) {
+        if (atuais[docId]) return;
+        operacoes.push(clientesRef.doc(docId).delete().then(function() {
+          delete clientesNaNuvem[docId];
+        }));
+      });
+    }
+    return Promise.all(operacoes).then(function() { return true; }).catch(function(erro) {
+      falhaClientes(erro);
+      return false;
+    });
+  }
+
+  function escutarClientes() {
+    clientesRef.onSnapshot(function(snapshot) {
+      if (snapshot.empty && snapshot.metadata.fromCache && db.clientes.length) {
+        // Sem rede e sem cache: mantém os clientes já carregados.
+        return;
+      }
+      if (snapshot.empty && clientesLegados.length) {
+        // Primeira execução: exibe os clientes antigos enquanto a migração grava a coleção.
+        colecaoClientesCarregada = true;
+        migrarClientesLegados();
+        return;
+      }
+      clientesNaNuvem = {};
+      db.clientes = snapshot.docs.map(function(doc) {
+        var item = doc.data();
+        if (item.id === undefined) item.id = isNaN(Number(doc.id.replace(/^CLI_/, ''))) ? doc.id : Number(doc.id.replace(/^CLI_/, ''));
+        clientesNaNuvem[doc.id] = assinaturaCliente(item);
+        return item;
+      });
+      colecaoClientesCarregada = true;
+      migrarClientesLegados();
+      atualizarStatusDB();
+      renderCli();
+      atualizarSelectsOrc();
+      atualizarBuscaClienteAgenda();
+      atualizarClientesRelatorio();
+    }, falhaClientes);
+  }
+
+  // Move clientes do documento antigo (sistema/principal.clientes) para a coleção, sem sobrescrever os existentes.
+  function migrarClientesLegados() {
+    if (!colecaoClientesCarregada || !clientesLegados.length || migrandoClientes || !clientesRef) return;
+    migrandoClientes = true;
+    var legados = clientesLegados;
+    var existentes = {};
+    db.clientes.forEach(function(c) { existentes[String(c.id)] = true; });
+    var novos = legados.filter(function(c) {
+      return c && c.id !== undefined && c.id !== null && !existentes[String(c.id)];
+    });
+    Promise.all(novos.map(function(c) {
+      return clientesRef.doc(idDocCliente(c)).set(JSON.parse(JSON.stringify(c)));
+    })).then(function() {
+      clientesLegados = [];
+      return firestoreSistemaRef.update({ clientes: firebase.firestore.FieldValue.delete() });
+    }).catch(function(erro) {
+      console.error('Erro ao migrar os clientes antigos:', erro);
+    }).finally(function() {
+      migrandoClientes = false;
+    });
   }
 
   function salvarDB() {
@@ -2335,12 +2490,17 @@
     salvarAgendaLocal();
     if (!firestoreSistemaRef) return Promise.resolve();
     firestoreSalvando = true;
-    var gravacao = firestoreSistemaRef.set(dadosParaNuvem(), { merge: true }).then(function() {
-      return true;
-    }).catch(function(erro) {
-      console.error('Erro ao salvar no Firestore:', erro);
-      alert('Não foi possível salvar as alterações na nuvem. Verifique sua conexão.');
-      return false;
+    var gravacao = Promise.all([
+      firestoreSistemaRef.set(dadosParaNuvem(), { merge: true }).then(function() {
+        return true;
+      }).catch(function(erro) {
+        console.error('Erro ao salvar no Firestore:', erro);
+        alert('Não foi possível salvar as alterações na nuvem. Verifique sua conexão.');
+        return false;
+      }),
+      sincronizarClientes()
+    ]).then(function(resultados) {
+      return resultados.every(Boolean);
     }).finally(function() {
       firestoreSalvando = false;
     });
@@ -4564,16 +4724,16 @@ async function salvarAssinaturaEmpresa() {
       var div = document.createElement('div');
       div.className = 'item';
       div.innerHTML = '<div style="flex:1;">' +
-        '<div><strong>' + c.nome + '</strong><span class="badge ' + classeAv + '">' + c.aval + '</span></div>' +
-        (c.documento ? '<div class="dados-secundarios-cliente" style="font-size:12px; margin-top:2px;">' + (c.tipoDocumento || 'CPF') + ': ' + c.documento + '</div>' : '') +
+        '<div><strong>' + dsEsc(c.nome) + '</strong><span class="badge ' + classeAv + '">' + dsEsc(c.aval) + '</span></div>' +
+        (c.documento ? '<div class="dados-secundarios-cliente" style="font-size:12px; margin-top:2px;">' + dsEsc(c.tipoDocumento || 'CPF') + ': ' + dsEsc(c.documento) + '</div>' : '') +
         '<div class="dados-secundarios-cliente" style="font-size:13px; margin-top:4px;">' +
-        (c.tel ? '📞 ' + c.ddd + ' ' + c.tel : '') +
-        (c.email ? ' | ✉️ ' + c.email : '') +
+        (c.tel ? '📞 ' + dsEsc(c.ddd) + ' ' + dsEsc(c.tel) : '') +
+        (c.email ? ' | ✉️ ' + dsEsc(c.email) : '') +
         '</div>' +
         '<div class="dados-secundarios-cliente" style="font-size:12px; margin-top:2px;">' +
-        (c.cidade ? '📍 ' + c.cidade : '') + (c.end ? ' - ' + c.end : '') +
+        (c.cidade ? '📍 ' + dsEsc(c.cidade) : '') + (c.end ? ' - ' + dsEsc(c.end) : '') +
         '</div>' +
-        (c.obs ? '<div class="obs-box">📝 ' + c.obs + '</div>' : '') +
+        (c.obs ? '<div class="obs-box">📝 ' + dsEsc(c.obs) + '</div>' : '') +
         '</div>' +
         '<div class="acoes-cli">' +
         '<button type="button" class="btn-edit" onclick="editarCli(' + c.id + ')">Editar</button>' +
@@ -4968,8 +5128,8 @@ function addMat() {
       var div = document.createElement('div');
       div.className = 'item' + (baixo ? ' baixo' : '');
       var precoExibido = precoVendaMaterial(m);
-      div.innerHTML = '<div><strong>' + m.nome.toUpperCase() + '</strong> ' + (baixo ? '<span class="badge av-ruim">Estoque Baixo</span>' : '') +
-        '<div style="font-size:13px; color:#cbd5e1; margin-top:4px;">Qtd: <strong>' + m.qtd + ' ' + m.unid + '</strong> | Valor Unit.: <strong>R$ ' + precoExibido.toFixed(2).replace('.', ',') + '</strong></div></div>' +
+      div.innerHTML = '<div><strong>' + dsEsc(m.nome.toUpperCase()) + '</strong> ' + (baixo ? '<span class="badge av-ruim">Estoque Baixo</span>' : '') +
+        '<div style="font-size:13px; color:#cbd5e1; margin-top:4px;">Qtd: <strong>' + dsEsc(m.qtd) + ' ' + dsEsc(m.unid) + '</strong> | Valor Unit.: <strong>R$ ' + (Number(precoExibido) || 0).toFixed(2).replace('.', ',') + '</strong></div></div>' +
         '<div class="acoes-lista">' +
         '<button type="button" class="btn-q" onclick="altQtd(' + m.id + ', -1)">-</button>' +
         '<button type="button" class="btn-q" onclick="altQtd(' + m.id + ', 1)">+</button>' +
@@ -5281,8 +5441,9 @@ function addMat() {
     }
 
     resumo.style.removeProperty('color');
+    subtotal = Math.round(subtotal * 100) / 100;
     var valorDesconto = Math.round(subtotal * percentual) / 100;
-    var totalFinal = subtotal - valorDesconto + taxaDeslocamentoOrc;
+    var totalFinal = Math.round((subtotal - valorDesconto + taxaDeslocamentoOrc) * 100) / 100;
 
     function adicionarLinhaResumo(rotulo, valor, classe) {
       var linha = document.createElement('div');
@@ -5351,7 +5512,7 @@ function addMat() {
     var etapa = document.getElementById('oEtapa').value;
     var totalMat = 0;
     itensOrcamento.forEach(function(i) { totalMat += (i.qtd * i.preco); });
-    var subtotal = totalMat + srvVal;
+    var subtotal = Math.round((totalMat + srvVal) * 100) / 100;
     var descontoValor = Math.round(subtotal * descontoPercentual) / 100;
     return {
       cliId: cliId || null,
@@ -5376,7 +5537,7 @@ function addMat() {
       descontoValor: descontoValor,
       taxaDeslocamento: taxaDeslocamentoOrc,
       obs: obs,
-      total: subtotal - descontoValor + taxaDeslocamentoOrc
+      total: Math.round((subtotal - descontoValor + taxaDeslocamentoOrc) * 100) / 100
     };
   }
 
@@ -5407,7 +5568,12 @@ function addMat() {
       }
       alert('Orçamento atualizado no histórico!');
     } else {
-      var seq = String(db.orcamentos.length + 1).padStart(3, '0') + '/' + new Date().getFullYear();
+      var anoAtual = new Date().getFullYear();
+      var maiorSeq = db.orcamentos.reduce(function(maior, o) {
+        var m = /^(\d+)\/(\d{4})$/.exec(String(o.numero || ''));
+        return m && Number(m[2]) === anoAtual ? Math.max(maior, Number(m[1])) : maior;
+      }, 0);
+      var seq = String(maiorSeq + 1).padStart(3, '0') + '/' + anoAtual;
       dados.id = Date.now();
       dados.numero = seq;
       dados.data = new Date().toLocaleDateString('pt-BR');
@@ -5541,9 +5707,9 @@ function addMat() {
     document.getElementById('nHist').innerText = db.orcamentos.length;
     var sNeg = 0, sAprov = 0, sConc = 0;
     db.orcamentos.forEach(function(o) {
-      if (o.etapa === 'Em negociação') sNeg += o.total;
-      if (o.etapa === 'Aprovado' || o.etapa === 'Em execução') sAprov += o.total;
-      if (o.etapa === 'Concluído') sConc += o.total;
+      if (o.etapa === 'Em negociação') sNeg += Number(o.total) || 0;
+      if (o.etapa === 'Aprovado' || o.etapa === 'Em execução') sAprov += Number(o.total) || 0;
+      if (o.etapa === 'Concluído') sConc += Number(o.total) || 0;
     });
     document.getElementById('valNeg').innerText = 'R$ ' + sNeg.toFixed(2).replace('.', ',');
     document.getElementById('valAprov').innerText = 'R$ ' + sAprov.toFixed(2).replace('.', ',');
@@ -5551,7 +5717,7 @@ function addMat() {
 
     var filtrados = db.orcamentos.filter(function(o) {
       var bateEtapa = (filtroEtapaAtual === 'Todos') || (o.etapa === filtroEtapaAtual);
-      var bateBusca = o.cliNome.toLowerCase().indexOf(busca) !== -1 ||
+      var bateBusca = String(o.cliNome || '').toLowerCase().indexOf(busca) !== -1 ||
         (o.numero && o.numero.toLowerCase().indexOf(busca) !== -1) ||
         (o.srvDesc && o.srvDesc.toLowerCase().indexOf(busca) !== -1);
       return bateEtapa && bateBusca;
@@ -5567,12 +5733,12 @@ function addMat() {
       var div = document.createElement('div');
       div.className = 'item';
       div.innerHTML = '<div style="flex:1;">' +
-        '<div><strong>#' + o.numero + ' - ' + o.cliNome + '</strong>' +
-        '<span class="badge ' + classeEtapa(o.etapa) + '">' + o.etapa + '</span>' +
+        '<div><strong>#' + dsEsc(o.numero) + ' - ' + dsEsc(o.cliNome) + '</strong>' +
+        '<span class="badge ' + classeEtapa(o.etapa) + '">' + dsEsc(o.etapa) + '</span>' +
         (o.estoqueBaixado ? '<span class="badge av-bom">Estoque Baixado</span>' : '') +
         '</div>' +
-        '<div style="font-size:12px; color:#94a3b8; margin-top:4px;">📅 Data: ' + o.data + (o.srvDesc ? ' | 🔧 ' + o.srvDesc : '') + '</div>' +
-        '<div style="font-size:15px; color:#10b981; font-weight:bold; margin-top:4px;">Valor Total: R$ ' + o.total.toFixed(2).replace('.', ',') + '</div>' +
+        '<div style="font-size:12px; color:#94a3b8; margin-top:4px;">📅 Data: ' + dsEsc(o.data) + (o.srvDesc ? ' | 🔧 ' + dsEsc(o.srvDesc) : '') + '</div>' +
+        '<div style="font-size:15px; color:#10b981; font-weight:bold; margin-top:4px;">Valor Total: R$ ' + (Number(o.total) || 0).toFixed(2).replace('.', ',') + '</div>' +
         '<div style="margin-top:8px;">' +
         '<select style="padding:6px; font-size:12px; margin-bottom:0; max-width:210px;" onchange="mudarEtapaHist(' + o.id + ', this.value)">' +
         '<option value="Em negociação"' + (o.etapa === 'Em negociação' ? ' selected' : '') + '>🟡 Em negociação</option>' +
@@ -6319,7 +6485,7 @@ function montarHTMLOrcamento(orc) {
     linhasTabela += '<tr><td style="padding:8px;border-bottom:1px solid #cbd5e1;">' + esc(i.nome) + '</td><td style="padding:8px;border-bottom:1px solid #cbd5e1;">' + i.qtd + ' ' + esc(i.unid) + '</td><td style="padding:8px;border-bottom:1px solid #cbd5e1;">R$ ' + i.preco.toFixed(2).replace('.', ',') + '</td><td style="padding:8px;border-bottom:1px solid #cbd5e1;">R$ ' + sub.toFixed(2).replace('.', ',') + '</td></tr>';
   });
   if (orc.srvVal > 0 || orc.srvDesc) {
-    linhasTabela += '<tr><td style="padding:8px;border-bottom:1px solid #cbd5e1;"><strong>Serviço / Mão de Obra:</strong> ' + esc(orc.srvDesc || 'Instalação Elétrica') + '</td><td style="padding:8px;border-bottom:1px solid #cbd5e1;">1 un</td><td style="padding:8px;border-bottom:1px solid #cbd5e1;">R$ ' + (orc.srvVal || 0).toFixed(2).replace('.', ',') + '</td><td style="padding:8px;border-bottom:1px solid #cbd5e1;">R$ ' + (orc.srvVal || 0).toFixed(2).replace('.', ',') + '</td></tr>';
+    linhasTabela += '<tr><td style="padding:8px;border-bottom:1px solid #cbd5e1;"><strong>Serviço / Mão de Obra:</strong> ' + esc(orc.srvDesc || 'Instalação Elétrica') + '</td><td style="padding:8px;border-bottom:1px solid #cbd5e1;">1 un</td><td style="padding:8px;border-bottom:1px solid #cbd5e1;">R$ ' + (Number(orc.srvVal) || 0).toFixed(2).replace('.', ',') + '</td><td style="padding:8px;border-bottom:1px solid #cbd5e1;">R$ ' + (Number(orc.srvVal) || 0).toFixed(2).replace('.', ',') + '</td></tr>';
   }
 
   var subtotalOrc = Number(orc.subtotal);
@@ -7526,18 +7692,18 @@ async function dispararWhatsApp(orc) {
       div.className = 'item ' + classeCorAgenda(a.status);
       
       var html = '<div style="flex:1;">' +
-        '<div class="dados-agenda" style="font-weight:bold; font-size:15px; margin-bottom:4px;">' + a.titulo + '</div>' +
-        '<div class="dados-agenda" style="font-size:13px; margin-bottom:3px;">📅 <strong>' + dataFmt + '</strong> às <strong>' + (a.hora || '08:00') + '</strong>' +
-        '<span class="badge ' + classeStatusAgenda(a.status) + '">' + a.status + '</span></div>';
+        '<div class="dados-agenda" style="font-weight:bold; font-size:15px; margin-bottom:4px;">' + dsEsc(a.titulo) + '</div>' +
+        '<div class="dados-agenda" style="font-size:13px; margin-bottom:3px;">📅 <strong>' + dsEsc(dataFmt) + '</strong> às <strong>' + dsEsc(a.hora || '08:00') + '</strong>' +
+        '<span class="badge ' + classeStatusAgenda(a.status) + '">' + dsEsc(a.status) + '</span></div>';
       
       if (a.cliNome) {
-        html += '<div class="dados-agenda destaque-agenda">👤 Cliente: ' + a.cliNome + (a.cliTel ? ' (' + a.cliTel + ')' : '') + '</div>';
+        html += '<div class="dados-agenda destaque-agenda">👤 Cliente: ' + dsEsc(a.cliNome) + (a.cliTel ? ' (' + dsEsc(a.cliTel) + ')' : '') + '</div>';
       }
       if (endereco) {
-        html += '<div class="dados-agenda destaque-agenda">📍 Localização: <a class="link-localizacao-agenda" href="' + urlMaps + '" target="_blank" rel="noopener noreferrer">' + enderecoSeguro + '</a></div>';
+        html += '<div class="dados-agenda destaque-agenda">📍 Localização: <a class="link-localizacao-agenda" href="' + dsEsc(urlMaps) + '" target="_blank" rel="noopener noreferrer">' + enderecoSeguro + '</a></div>';
       }
       if (a.obs) {
-        html += '<div class="obs-box">💬 ' + a.obs + '</div>';
+        html += '<div class="obs-box">💬 ' + dsEsc(a.obs) + '</div>';
       }
       html += '</div>';
 
