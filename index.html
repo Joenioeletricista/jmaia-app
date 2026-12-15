@@ -94,6 +94,32 @@
   .assinatura-empresa canvas { display: block; width: 100%; height: 130px; margin: 10px 0; background: #fff; border: 2px dashed #94a3b8; border-radius: 8px; touch-action: none; }
   .assinatura-empresa p { color: #475569; font-size: 12px; }
   .tabs { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; margin-bottom: 15px; }
+  .taxa-toggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .taxa-toggle button { min-height: 52px; border-radius: 10px; border: 2px solid #cbd5e1; background: #e2e8f0; color: #334155; font-size: 15px; font-weight: bold; cursor: pointer; }
+  .taxa-toggle button.ativo { background: #2563eb; border-color: #1d4ed8; color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,.45); }
+  .taxa-campo { position: relative; }
+  .taxa-campo span { position: absolute; right: 12px; top: 10px; color: #64748b; font-weight: bold; pointer-events: none; }
+  .taxa-campo input { padding-right: 40px; }
+  .taxa-resultado { background: #dcfce7; border: 1px solid #86efac; color: #166534; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+  .taxa-valor { font-size: 17px; font-weight: bold; }
+  .taxa-detalhe { font-size: 13px; margin-top: 6px; }
+  .taxa-aviso { font-size: 13px; font-weight: bold; margin-top: 6px; }
+  .desl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .desl-grid input { min-width: 0; }
+  .desl-grid .btn-p { margin: 0 0 10px; }
+  .tx-cli-wrap { position: relative; }
+  .tx-cli-lista { position: absolute; left: 0; right: 0; top: 100%; z-index: 50; max-height: 220px; overflow-y: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.18); margin-top: -8px; }
+  .tx-cli-item { padding: 10px 12px; font-size: 14px; color: #0f172a; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+  .tx-cli-item:hover, .tx-cli-item.ativo { background: #dbeafe; }
+  .tx-cli-vazio { padding: 10px 12px; font-size: 13px; color: #64748b; }
+  .desl-label { display: block; font-size: 12px; margin: 0 0 4px; color: #475569; font-weight: bold; }
+  .desl-check { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 0 0 10px; }
+  .desl-check input { width: auto; margin: 0; }
+  .desl-sub { font-size: 13px; color: #b45309; margin: 6px 0 8px; }
+  .desl-status { background: #e0f2fe; border: 1px solid #0284c7; color: #0c4a6e; border-radius: 8px; padding: 8px; font-size: 13px; margin-bottom: 10px; }
+  .desl-total { background: #0f766e; color: #fff; border-radius: 8px; padding: 10px; margin-bottom: 10px; font-size: 15px; }
+  .desl-item { background: #f8fafc; border: 1px solid #cbd5e1; color: #1e293b; border-radius: 10px; padding: 10px; margin-bottom: 10px; font-size: 13px; line-height: 1.5; }
+  .desl-item .acoes-lista { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .painel-inicio-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .painel-inicio-botao { min-height: 116px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px 8px; background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%); color: #1e3a8a; border: 1px solid #90caf9; border-radius: 16px; box-shadow: 0 4px 14px rgba(30, 90, 140, 0.12); cursor: pointer; font-size: 14px; font-weight: bold; transition: transform 0.15s ease, box-shadow 0.15s ease; }
   .painel-inicio-botao:active { transform: scale(0.98); box-shadow: 0 2px 6px rgba(30, 90, 140, 0.16); }
@@ -200,6 +226,12 @@
   #sec-ag .filtro-mes-ag[hidden] { display: none; }
   #sec-ag .filtro-mes-ag input { flex: 1; min-width: 0; margin: 0; }
   #sec-ag .filtro-mes-ag .btn-periodo { flex: 0 0 auto; padding: 6px 12px; }
+  #alertaAtrasadosAg { background: #b91c1c; border: 3px solid #fde047; border-radius: 12px; color: #fff; font-weight: bold; padding: 12px; margin-bottom: 14px; box-shadow: 0 0 12px rgba(220,38,38,.6); }
+  #alertaAtrasadosAg.em-dia { background: #15803d; border-color: #4ade80; box-shadow: 0 0 12px rgba(22,163,74,.5); }
+  #alertaAtrasadosAg[hidden], #alertaAtrasadosAg.oculto-ag { display: none !important; }
+  #alertaAtrasadosAg .alerta-titulo { font-size: 16px; margin-bottom: 8px; }
+  #alertaAtrasadosAg .alerta-item { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: rgba(0,0,0,.25); border-radius: 8px; padding: 8px; margin-top: 6px; font-size: 14px; }
+  #alertaAtrasadosAg .alerta-item button { flex: none; min-height: 40px; padding: 0 12px; border-radius: 8px; border: 2px solid #fff; background: #0f172a; color: #fff; font-weight: bold; cursor: pointer; }
   #sec-ag .btn-voltar-calendario { width: 100%; margin-top: 8px; min-height: 44px; border-radius: 10px; border: 1px solid #14b8a6; background: #0f766e; color: #fff; font-weight: bold; cursor: pointer; }
   #lAgDia .linha-dia-ag { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; margin-bottom: 6px; border-radius: 8px; font-size: 13px; }
   #lAgDia .linha-dia-ag .hora-dia-ag { font-weight: bold; font-size: 15px; min-width: 48px; }
@@ -1328,6 +1360,7 @@
     <button type="button" class="tab-btn" id="tab-ag" onclick="aba('ag', this)">📅 Agenda (<span id="nAgTab">0</span>)</button>
     <button type="button" class="tab-btn" id="tab-relatorio" onclick="aba('relatorio', this)">📋 Relatório Técnico</button>
     <button type="button" class="tab-btn" id="tab-ferr" onclick="aba('ferr', this)">🛠️ Ferramenta</button>
+    <button type="button" class="tab-btn" id="tab-taxa" onclick="aba('taxa', this)">🚗 Deslocamento</button>
     <button type="button" class="tab-btn" id="tab-more" onclick="toggleMenuMais()">••• Mais</button>
   </div>
   <div class="mobile-more-menu" id="menuMaisMobile" hidden>
@@ -1336,6 +1369,7 @@
     <button type="button" onclick="abrirModuloMobile('ag')">📅<br>Agenda</button>
     <button type="button" onclick="abrirModuloMobile('relatorio')">📋<br>Relatório Técnico</button>
     <button type="button" onclick="abrirModuloMobile('ferr')">🛠️<br>Ferramenta</button>
+    <button type="button" onclick="abrirModuloMobile('taxa')">🚗<br>Deslocamento</button>
   </div>
 
   <div id="sec-inicio" class="secao ativa">
@@ -1445,6 +1479,19 @@
             <path d="M17 51l2 2" stroke="#fecaca" stroke-width="2" stroke-linecap="round"/>
           </svg>
           <strong>Ferramenta</strong><small>Backup e assinatura</small>
+        </button>
+        <button type="button" class="painel-inicio-botao" onclick="abrirModuloMobile('taxa')">
+          <svg class="painel-icone" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+            <defs><linearGradient id="icone-taxa" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#38bdf8"/><stop offset="1" stop-color="#0369a1"/></linearGradient></defs>
+            <circle cx="32" cy="32" r="30" fill="#e0f2fe"/>
+            <path d="M8 44l4-9a4 4 0 0 1 4-3h26a4 4 0 0 1 4 3l4 9v7a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="url(#icone-taxa)"/>
+            <path d="M16 35h22l3 7H13z" fill="#e0f2fe"/>
+            <circle cx="17" cy="51" r="5" fill="#1e293b"/><circle cx="17" cy="51" r="2" fill="#cbd5e1"/>
+            <circle cx="39" cy="51" r="5" fill="#1e293b"/><circle cx="39" cy="51" r="2" fill="#cbd5e1"/>
+            <circle cx="46" cy="20" r="11" fill="#fbbf24"/>
+            <path d="M46 14v12m3-9c-1-2-7-2-7 1 0 3 7 2 7 5 0 3-6 3-8 1" fill="none" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <strong>Deslocamento</strong><small>Rotas e custos de viagem</small>
         </button>
       </div>
     </div>
@@ -1708,6 +1755,50 @@
     </div>
   </div>
 
+  <div id="sec-taxa" class="secao">
+    <div class="card">
+      <h2>🚗 Cálculo de Deslocamento</h2>
+      <label class="desl-label" for="txCliente">Cliente (opcional)</label>
+      <div class="tx-cli-wrap">
+        <input type="text" id="txCliente" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="txClienteLista" placeholder="Digite para buscar ou informe um nome avulso">
+        <div id="txClienteLista" class="tx-cli-lista" role="listbox" hidden></div>
+      </div>
+      <div class="desl-grid">
+        <div><label class="desl-label" for="txOdoIni">Hodômetro Inicial (km)</label><input type="number" id="txOdoIni" min="0" step="0.1" inputmode="decimal" placeholder="45000" oninput="atualizarOdometroTaxa()"></div>
+        <div><label class="desl-label" for="txOdoFim">Hodômetro Final (km)</label><input type="number" id="txOdoFim" min="0" step="0.1" inputmode="decimal" placeholder="45008.5" oninput="atualizarOdometroTaxa()"></div>
+      </div>
+      <label class="desl-label" for="txDist">Distância de ida (km)</label>
+      <div class="taxa-campo"><input type="number" id="txDist" min="0" step="0.1" inputmode="decimal" placeholder="8.5" oninput="atualizarTaxaDeslocamento()"><span>km</span></div>
+      <label class="desl-label" for="txValorKm">Valor por km (R$)</label>
+      <input type="number" id="txValorKm" min="0" step="0.01" inputmode="decimal" value="2.20" oninput="atualizarTaxaDeslocamento()">
+      <label class="desl-label" for="txMinima">Taxa mínima (R$)</label>
+      <input type="number" id="txMinima" min="0" step="0.01" inputmode="decimal" value="15.00" oninput="atualizarTaxaDeslocamento()">
+      <input type="checkbox" id="txIdaVolta" checked hidden>
+      <div class="taxa-toggle" role="group" aria-label="Tipo de trajeto">
+        <button type="button" id="txBtnIda" aria-pressed="false" onclick="definirIdaVoltaTaxa(false)">Só Ida (1x)</button>
+        <button type="button" id="txBtnIdaVolta" aria-pressed="true" class="ativo" onclick="definirIdaVoltaTaxa(true)">Ida e Volta (2x)</button>
+      </div>
+      <div class="taxa-resultado">
+        <div class="taxa-valor">Taxa de Deslocamento: <span id="txResultado">R$ 0,00</span></div>
+        <div id="txDetalhe" class="taxa-detalhe"></div>
+        <div id="txAviso" class="taxa-aviso" hidden>✓ Somado automaticamente ao Total do Orçamento</div>
+      </div>
+      <button type="button" class="btn-p" style="background:#2563eb;color:#fff;" onclick="aplicarTaxaAoOrcamento()">Aplicar ao Orçamento</button>
+      <button type="button" class="btn-p" style="background:#0f766e;color:#fff;" onclick="salvarHistoricoTaxa(false)">💾 Salvar no Histórico</button>
+    </div>
+
+    <div class="card">
+      <h2>🧾 Histórico de Deslocamentos (<span id="nTaxa">0</span>)</h2>
+      <input type="month" id="txMes" aria-label="Mês e ano do histórico de deslocamentos" onchange="renderHistoricoTaxa()">
+      <div class="financeiro-grid">
+        <div class="resumo-box resumo-total"><span>Total de KM rodados</span><strong id="txResKm">0 km</strong></div>
+        <div class="resumo-box resumo-despesas"><span>Valor Total</span><strong id="txResValor">R$ 0,00</strong></div>
+      </div>
+      <div id="lTaxa"></div>
+    </div>
+  </div>
+
+
   <dialog id="modalPagamento" aria-labelledby="tituloModalPagamento">
     <form method="dialog">
       <h2 id="tituloModalPagamento">Informar pagamento</h2>
@@ -1823,6 +1914,7 @@
         <div id="gradeCalendarioAgenda" class="calendario-grade"></div>
       </div>
     </div>
+    <div id="alertaAtrasadosAg" role="alert" hidden></div>
     <div class="card" id="cardListaCalAg">
       <h2>🕒 Compromissos de <span id="tituloDiaCalAg"></span> (<span id="nAgCal">0</span>)</h2>
       <button type="button" class="btn-voltar-calendario" style="margin:0 0 10px;" onclick="novoAgendamentoDiaSelecionado()">+ Novo Agendamento para este dia</button>
@@ -2038,6 +2130,9 @@
   let cadastrosCarregados = false;
   let firestoreSalvando = false;
   let agendamentosRef = null;
+  let deslocamentosRef = null;
+  let deslocamentos = [];
+  let taxaDeslocamentoOrc = 0;
   let diaSelecionadoAgenda = dataLocalISO();
   let agendaLegada = [];
   let colecaoAgendaCarregada = false;
@@ -2119,6 +2214,8 @@
       firestoreSistemaRef = firestoreDB.collection('sistema').doc('principal');
       agendamentosRef = firestoreDB.collection('agendamentos');
       escutarAgendamentos();
+      deslocamentosRef = firestoreDB.collection('deslocamentos');
+      escutarDeslocamentos();
       var metadadosConexao = null;
       var falhaConexao = false;
 
@@ -2213,7 +2310,7 @@
     if (!Array.isArray(db.historico)) db.historico = db.orcamentos.slice();
     if (!Array.isArray(db.financeiro)) db.financeiro = [];
     if (!Array.isArray(db.agenda)) db.agenda = [];
-    if (!Array.isArray(db.relatoriosTecnicos)) db.relatoriosTecnicos = [];
+    if (!db.deslocamentoConfig || typeof db.deslocamentoConfig !== 'object') db.deslocamentoConfig = {}; db.relatoriosTecnicos = [];
     db.assinaturaEmpresa = serializarTracosAssinaturaEmpresa(
       normalizarTracosAssinaturaEmpresa(db.assinaturaEmpresa)
     );
@@ -2231,16 +2328,35 @@
     normalizarDB();
     db.historico = db.orcamentos.slice();
     salvarAgendaLocal();
-    if (!firestoreSistemaRef) return;
+    if (!firestoreSistemaRef) return Promise.resolve();
     firestoreSalvando = true;
-    firestoreSistemaRef.set(dadosParaNuvem(), { merge: true }).catch(function(erro) {
+    var gravacao = firestoreSistemaRef.set(dadosParaNuvem(), { merge: true }).then(function() {
+      return true;
+    }).catch(function(erro) {
       console.error('Erro ao salvar no Firestore:', erro);
       alert('Não foi possível salvar as alterações na nuvem. Verifique sua conexão.');
+      return false;
     }).finally(function() {
       firestoreSalvando = false;
     });
     atualizarStatusDB();
     atualizarStatusAssinaturaEmpresa();
+    return gravacao;
+  }
+
+  function mostrarAvisoNuvem(texto) {
+    var el = document.getElementById('avisoNuvem');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'avisoNuvem';
+      el.setAttribute('role', 'status');
+      el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#166534;color:#fff;padding:12px 20px;border-radius:10px;font-weight:bold;font-size:14px;box-shadow:0 6px 16px rgba(0,0,0,.3);z-index:10000;';
+      document.body.appendChild(el);
+    }
+    el.textContent = texto;
+    el.hidden = false;
+    clearTimeout(el._t);
+    el._t = setTimeout(function() { el.hidden = true; }, 3000);
   }
 
   function falhaAgendamentos(erro) {
@@ -2799,7 +2915,315 @@ async function salvarAssinaturaEmpresa() {
       atualizarClientesRelatorio();
       renderRelatoriosTecnicos();
     }
+    if (nome === 'taxa') abrirSecaoTaxa();
     if (nome === 'inicio') atualizarPainelInicio();
+  }
+
+  // ===== Deslocamento =====
+  function dsNum(valor) {
+    var s = String(valor === undefined || valor === null ? '' : valor).trim();
+    if (!s) return 0;
+    if (s.indexOf(',') !== -1) s = s.replace(/\./g, '').replace(',', '.');
+    var n = parseFloat(s);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function dsTexto(n) {
+    return String(Math.round(n * 100) / 100).replace('.', ',');
+  }
+
+  function dsEsc(t) {
+    return String(t === undefined || t === null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function dsId(id) { return document.getElementById(id); }
+
+  function dsDataBR(iso) {
+    var p = String(iso || '').split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || '');
+  }
+
+  function falhaDeslocamentos(erro) {
+    console.error('Erro na coleção deslocamentos:', erro);
+    alert('Não foi possível sincronizar os deslocamentos com a nuvem. Verifique sua conexão e as regras do Firestore para a coleção "deslocamentos".');
+  }
+
+  function salvarDeslocamentosLocal() {
+    try { localStorage.setItem('jmaia_deslocamentos_v1', JSON.stringify(deslocamentos)); } catch (erro) { console.error(erro); }
+  }
+
+  function carregarDeslocamentosLocal() {
+    try {
+      var lista = JSON.parse(localStorage.getItem('jmaia_deslocamentos_v1') || 'null');
+      return Array.isArray(lista) ? lista : null;
+    } catch (erro) { return null; }
+  }
+
+  function escutarDeslocamentos() {
+    deslocamentosRef.onSnapshot(function(snapshot) {
+      var local = carregarDeslocamentosLocal();
+      if (snapshot.empty && snapshot.metadata.fromCache && local && local.length) {
+        deslocamentos = local;
+      } else {
+        deslocamentos = snapshot.docs.map(function(doc) {
+          var item = doc.data();
+          if (item.id === undefined) item.id = isNaN(Number(doc.id)) ? doc.id : Number(doc.id);
+          return item;
+        });
+        salvarDeslocamentosLocal();
+      }
+      renderDeslocamentos();
+    }, falhaDeslocamentos);
+  }
+
+  function gravarDeslocamento(reg) {
+    var idx = deslocamentos.findIndex(function(d) { return String(d.id) === String(reg.id); });
+    if (idx === -1) deslocamentos.push(reg); else deslocamentos[idx] = reg;
+    salvarDeslocamentosLocal();
+    renderDeslocamentos();
+    if (!deslocamentosRef) return Promise.resolve();
+    return deslocamentosRef.doc(String(reg.id)).set(reg).catch(falhaDeslocamentos);
+  }
+
+  function apagarDeslocamentoNuvem(id) {
+    deslocamentos = deslocamentos.filter(function(d) { return String(d.id) !== String(id); });
+    salvarDeslocamentosLocal();
+    renderDeslocamentos();
+    if (!deslocamentosRef) return Promise.resolve();
+    return deslocamentosRef.doc(String(id)).delete().catch(falhaDeslocamentos);
+  }
+
+  function renderDeslocamentos() { renderHistoricoTaxa(); }
+
+  // ===== Taxa de Deslocamento (orçamento) =====
+  function calcularTaxaDeslocamento() {
+    var dist = parseFloat(dsId('txDist').value) || 0;
+    var vkm = parseFloat(dsId('txValorKm').value) || 0;
+    var minima = parseFloat(dsId('txMinima').value) || 0;
+    var idaVolta = dsId('txIdaVolta').checked;
+    var calculado = dist > 0 ? Math.round(dist * (idaVolta ? 2 : 1) * vkm * 100) / 100 : 0;
+    var valor = dist > 0 && calculado < minima ? minima : calculado;
+    return { dist: dist, vkm: vkm, minima: minima, idaVolta: idaVolta, calculado: calculado, valor: valor };
+  }
+
+  function definirIdaVoltaTaxa(idaVolta) {
+    dsId('txIdaVolta').checked = idaVolta;
+    atualizarTaxaDeslocamento();
+  }
+
+  function atualizarTaxaDeslocamento() {
+    var r = calcularTaxaDeslocamento();
+    dsId('txBtnIda').classList.toggle('ativo', !r.idaVolta);
+    dsId('txBtnIdaVolta').classList.toggle('ativo', r.idaVolta);
+    dsId('txBtnIda').setAttribute('aria-pressed', String(!r.idaVolta));
+    dsId('txBtnIdaVolta').setAttribute('aria-pressed', String(r.idaVolta));
+    var moeda = function(n) { return 'R$ ' + n.toFixed(2).replace('.', ','); };
+    dsId('txResultado').textContent = moeda(r.valor);
+    dsId('txAviso').hidden = r.valor <= 0;
+    if (r.dist <= 0) { dsId('txDetalhe').textContent = ''; return r; }
+    var texto = 'Calculado: ' + r.dist + ' km' + (r.idaVolta ? ' x 2' : '') + ' x ' + moeda(r.vkm) + ' = ' + moeda(r.calculado) + (r.idaVolta ? ' (Ida e Volta)' : ' (Somente ida)');
+    if (r.valor !== r.calculado) texto += ' — abaixo da taxa mínima, aplicada ' + moeda(r.minima);
+    dsId('txDetalhe').textContent = texto;
+    return r;
+  }
+
+  function atualizarOdometroTaxa() {
+    var ini = parseFloat(dsId('txOdoIni').value);
+    var fim = parseFloat(dsId('txOdoFim').value);
+    if (Number.isFinite(ini) && Number.isFinite(fim) && fim > ini) {
+      dsId('txDist').value = String(Math.round((fim - ini) * 10) / 10);
+      dsId('txDist').dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    atualizarTaxaDeslocamento();
+  }
+
+  var clienteTaxaSel = null;
+  var clienteTaxaIdx = -1;
+
+  function dsNorm(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  }
+
+  function fecharListaClienteTaxa() {
+    dsId('txClienteLista').hidden = true;
+    dsId('txCliente').setAttribute('aria-expanded', 'false');
+    clienteTaxaIdx = -1;
+  }
+
+  function escolherClienteTaxa(c) {
+    clienteTaxaSel = c;
+    dsId('txCliente').value = c.nome;
+    fecharListaClienteTaxa();
+  }
+
+  function renderListaClienteTaxa() {
+    var inp = dsId('txCliente');
+    var lista = dsId('txClienteLista');
+    var termo = dsNorm(inp.value);
+    var itens = (Array.isArray(db.clientes) ? db.clientes : [])
+      .filter(function(c) { return c && c.nome && dsNorm(c.nome).indexOf(termo) !== -1; })
+      .sort(function(a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); })
+      .slice(0, 50);
+    lista.innerHTML = '';
+    clienteTaxaIdx = -1;
+    if (!itens.length) {
+      var v = document.createElement('div');
+      v.className = 'tx-cli-vazio';
+      v.textContent = inp.value.trim() ? 'Nenhum cliente cadastrado — será salvo como cliente avulso.' : 'Nenhum cliente cadastrado.';
+      lista.appendChild(v);
+    }
+    itens.forEach(function(c) {
+      var d = document.createElement('div');
+      d.className = 'tx-cli-item';
+      d.setAttribute('role', 'option');
+      d.textContent = c.nome;
+      d.addEventListener('mousedown', function(e) { e.preventDefault(); escolherClienteTaxa(c); });
+      lista.appendChild(d);
+    });
+    lista.hidden = false;
+    inp.setAttribute('aria-expanded', 'true');
+  }
+
+  function iniciarBuscaClienteTaxa() {
+    var inp = dsId('txCliente');
+    if (!inp || inp.dataset.busca) return;
+    inp.dataset.busca = '1';
+    inp.addEventListener('focus', renderListaClienteTaxa);
+    inp.addEventListener('click', renderListaClienteTaxa);
+    inp.addEventListener('input', function() { clienteTaxaSel = null; renderListaClienteTaxa(); });
+    inp.addEventListener('blur', function() { setTimeout(fecharListaClienteTaxa, 120); });
+    inp.addEventListener('keydown', function(e) {
+      var itens = dsId('txClienteLista').querySelectorAll('.tx-cli-item');
+      if (e.key === 'Escape') { fecharListaClienteTaxa(); return; }
+      if (!itens.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (dsId('txClienteLista').hidden) renderListaClienteTaxa();
+        clienteTaxaIdx = (clienteTaxaIdx + (e.key === 'ArrowDown' ? 1 : -1) + itens.length) % itens.length;
+        itens.forEach(function(el, i) { el.classList.toggle('ativo', i === clienteTaxaIdx); });
+        itens[clienteTaxaIdx].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter' && clienteTaxaIdx >= 0) {
+        e.preventDefault();
+        itens[clienteTaxaIdx].dispatchEvent(new MouseEvent('mousedown'));
+      }
+    });
+  }
+
+  function abrirSecaoTaxa() {
+    var inp = dsId('txCliente');
+    iniciarBuscaClienteTaxa();
+    if (!inp.value && dsId('oCli')) {
+      var sel = db.clientes.find(function(c) { return String(c.id) === dsId('oCli').value; });
+      if (sel) { inp.value = sel.nome; clienteTaxaSel = sel; }
+    }
+    if (!dsId('txMes').value) dsId('txMes').value = dataLocalISO().slice(0, 7);
+    atualizarTaxaDeslocamento();
+    renderHistoricoTaxa();
+  }
+
+  var ultimoRegistroTaxa = null;
+
+  function salvarHistoricoTaxa(aplicado) {
+    var r = calcularTaxaDeslocamento();
+    if (r.dist <= 0) { alert('Informe a distância (ou os hodômetros) antes de salvar no histórico.'); return false; }
+    var agora = new Date();
+    var nomeCli = dsId('txCliente').value.trim();
+    var cli = clienteTaxaSel && clienteTaxaSel.nome === nomeCli ? clienteTaxaSel : db.clientes.find(function(c) { return dsNorm(c.nome) === dsNorm(nomeCli); });
+    var reg = {
+      id: Date.now(),
+      tipo: 'taxa',
+      data: dataLocalISO(agora),
+      dataHora: dataLocalISO(agora) + 'T' + String(agora.getHours()).padStart(2, '0') + ':' + String(agora.getMinutes()).padStart(2, '0'),
+      clienteId: cli ? cli.id : '',
+      clienteNome: cli ? cli.nome : nomeCli,
+      odometroInicial: parseFloat(dsId('txOdoIni').value) || 0,
+      odometroFinal: parseFloat(dsId('txOdoFim').value) || 0,
+      distancia: r.dist,
+      idaVolta: r.idaVolta,
+      kmTotal: r.dist * (r.idaVolta ? 2 : 1),
+      valorKm: r.vkm,
+      taxaMinima: r.minima,
+      valorTotal: r.valor,
+      taxaAplicada: aplicado ? r.valor : 0
+    };
+    var assinatura = JSON.stringify([reg.clienteId, reg.odometroInicial, reg.odometroFinal, reg.distancia, reg.idaVolta, reg.valorKm, reg.taxaMinima, reg.valorTotal]);
+    if (ultimoRegistroTaxa && ultimoRegistroTaxa.assinatura === assinatura && deslocamentos.some(function(d) { return d.id === ultimoRegistroTaxa.reg.id; })) {
+      reg = Object.assign({}, ultimoRegistroTaxa.reg, { taxaAplicada: aplicado ? r.valor : ultimoRegistroTaxa.reg.taxaAplicada });
+      if (!aplicado) { alert('Este cálculo já está salvo no histórico.'); return true; }
+    }
+    ultimoRegistroTaxa = { assinatura: assinatura, reg: reg };
+    dsId('txMes').value = reg.data.slice(0, 7);
+    gravarDeslocamento(reg);
+    if (!aplicado) alert('Deslocamento salvo no histórico!');
+    return true;
+  }
+
+  function aplicarTaxaAoOrcamento() {
+    var r = calcularTaxaDeslocamento();
+    if (r.dist > 0 && !salvarHistoricoTaxa(true)) return;
+    taxaDeslocamentoOrc = r.valor;
+    renderOrc();
+    aba('orc', dsId('tab-orc'));
+  }
+
+  function renderHistoricoTaxa() {
+    var lista = dsId('lTaxa');
+    if (!lista) return;
+    var mes = dsId('txMes').value || dataLocalISO().slice(0, 7);
+    var doMes = deslocamentos.filter(function(d) { return d.tipo === 'taxa' && String(d.data || '').slice(0, 7) === mes; });
+    doMes.sort(function(a, b) { return String(b.dataHora || b.data).localeCompare(String(a.dataHora || a.data)); });
+    var km = 0, total = 0;
+    doMes.forEach(function(d) { km += Number(d.kmTotal) || 0; total += Number(d.valorTotal) || 0; });
+    dsId('txResKm').textContent = dsTexto(Math.round(km * 10) / 10) + ' km';
+    dsId('txResValor').textContent = formatarMoedaFinanceiro(total);
+    dsId('nTaxa').textContent = doMes.length;
+    lista.innerHTML = '';
+    if (!doMes.length) {
+      lista.innerHTML = '<p style="color:#94a3b8; font-size:13px; text-align:center;">Nenhum deslocamento salvo neste mês.</p>';
+      return;
+    }
+    doMes.forEach(function(d) {
+      var hora = String(d.dataHora || '').split('T')[1] || '';
+      var div = document.createElement('div');
+      div.className = 'desl-item';
+      div.innerHTML = '<strong>📅 ' + dsDataBR(d.data) + (hora ? ' às ' + dsEsc(hora) : '') + '</strong><br>' +
+        (d.clienteNome ? '👤 ' + dsEsc(d.clienteNome) + '<br>' : '') +
+        (d.odometroInicial || d.odometroFinal ? '🔢 Hodômetro: ' + dsTexto(Number(d.odometroInicial) || 0) + ' ➜ ' + dsTexto(Number(d.odometroFinal) || 0) + '<br>' : '') +
+        '🛣️ ' + dsTexto(Number(d.distancia) || 0) + ' km' + (d.idaVolta ? ' (ida e volta: ' + dsTexto(Number(d.kmTotal) || 0) + ' km)' : ' (somente ida)') + '<br>' +
+        '<strong>💰 Valor total: ' + formatarMoedaFinanceiro(d.valorTotal || 0) + '</strong>' +
+        (Number(d.taxaAplicada) > 0 ? '<br><small>✓ Taxa aplicada no orçamento: ' + formatarMoedaFinanceiro(d.taxaAplicada) + '</small>' : '') +
+        '<div class="acoes-lista"></div>';
+      var acoes = div.querySelector('.acoes-lista');
+      function botao(texto, cls, fn) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = cls;
+        b.textContent = texto;
+        b.addEventListener('click', fn);
+        acoes.appendChild(b);
+      }
+      botao('↩️ Reutilizar no orçamento', 'btn-edit', function() { reutilizarTaxaNoOrcamento(d); });
+      botao('Excluir', 'btn-del', function() {
+        if (confirm('Excluir este deslocamento do histórico?')) apagarDeslocamentoNuvem(d.id);
+      });
+      lista.appendChild(div);
+    });
+  }
+
+  function reutilizarTaxaNoOrcamento(d) {
+    dsId('txCliente').value = d.clienteNome || '';
+    clienteTaxaSel = db.clientes.find(function(c) { return String(c.id) === String(d.clienteId); }) || null;
+    dsId('txOdoIni').value = d.odometroInicial || '';
+    dsId('txOdoFim').value = d.odometroFinal || '';
+    dsId('txDist').value = d.distancia || '';
+    dsId('txValorKm').value = d.valorKm;
+    dsId('txMinima').value = d.taxaMinima;
+    dsId('txIdaVolta').checked = !!d.idaVolta;
+    atualizarTaxaDeslocamento();
+    taxaDeslocamentoOrc = Number(d.valorTotal) || 0;
+    renderOrc();
+    aba('orc', dsId('tab-orc'));
   }
 
   function atualizarPainelInicio() {
@@ -2830,7 +3254,8 @@ async function salvarAssinaturaEmpresa() {
       fin: 'tab-fin',
       ag: 'tab-ag',
       relatorio: 'tab-relatorio',
-      ferr: 'tab-ferr'
+      ferr: 'tab-ferr',
+      taxa: 'tab-taxa'
     };
     aba(nome, document.getElementById(botoes[nome] || 'tab-more'));
   }
@@ -3943,12 +4368,12 @@ async function salvarAssinaturaEmpresa() {
       db.clientes.push(cliente);
       limparFormCli();
     }
-    salvarDB();
+    var gravado = salvarDB();
     renderCli();
+    gravado.then(function(ok) { if (ok) mostrarAvisoNuvem('✅ Cliente salvo na nuvem!'); });
   }
 
-  function editarCli(id) {
-    var c = db.clientes.find(function(item) { return item.id === id; });
+  function editarCli(id) {    var c = db.clientes.find(function(item) { return item.id === id; });
     if (!c) return;
     fecharSugestoesCidade();
     editandoId = id;
@@ -4737,7 +5162,7 @@ function addMat() {
 
     resumo.style.removeProperty('color');
     var valorDesconto = Math.round(subtotal * percentual) / 100;
-    var totalFinal = subtotal - valorDesconto;
+    var totalFinal = subtotal - valorDesconto + taxaDeslocamentoOrc;
 
     function adicionarLinhaResumo(rotulo, valor, classe) {
       var linha = document.createElement('div');
@@ -4759,6 +5184,9 @@ function addMat() {
         'linha-total-desconto'
       );
     }
+    if (taxaDeslocamentoOrc > 0) {
+      adicionarLinhaResumo('Taxa de Deslocamento:', '+ R$ ' + taxaDeslocamentoOrc.toFixed(2).replace('.', ','));
+    }
     adicionarLinhaResumo('Total:', 'R$ ' + totalFinal.toFixed(2).replace('.', ','), 'linha-total-final');
   }
 
@@ -4773,6 +5201,7 @@ function addMat() {
   function limparOrc() {
     editandoOrcId = null;
     itensOrcamento = [];
+    taxaDeslocamentoOrc = 0;
     servicoOrcamentoAdicionado = false;
     document.getElementById('tituloFormOrc').innerText = '🧾 Montar Orçamento';
     document.getElementById('btnSalvarOrc').innerText = '💾 Salvar no Histórico de Orçamentos';
@@ -4825,8 +5254,9 @@ function addMat() {
       subtotal: subtotal,
       descontoPercentual: descontoPercentual,
       descontoValor: descontoValor,
+      taxaDeslocamento: taxaDeslocamentoOrc,
       obs: obs,
-      total: subtotal - descontoValor
+      total: subtotal - descontoValor + taxaDeslocamentoOrc
     };
   }
 
@@ -4948,6 +5378,7 @@ function addMat() {
     var orc = db.orcamentos.find(function(o) { return o.id === id; });
     if (!orc) return;
     editandoOrcId = orc.id;
+    taxaDeslocamentoOrc = Number(orc.taxaDeslocamento) || 0;
     itensOrcamento = JSON.parse(JSON.stringify(orc.itens));
     atualizarSelectsOrc();
     selecionarMaterialOrc('');
@@ -5780,7 +6211,8 @@ function montarHTMLOrcamento(orc) {
   var descontoPercentual = Number(orc.descontoPercentual) || 0;
   var descontoValor = Number(orc.descontoValor);
   if (!isFinite(descontoValor)) descontoValor = Math.round(subtotalOrc * descontoPercentual) / 100;
-  var totalOrc = isFinite(Number(orc.total)) ? Number(orc.total) : subtotalOrc - descontoValor;
+  var taxaDeslocamento = Number(orc.taxaDeslocamento) || 0;
+  var totalOrc = isFinite(Number(orc.total)) ? Number(orc.total) : subtotalOrc - descontoValor + taxaDeslocamento;
   var svgAssinaturaEmpresa = gerarSVGAssinaturaEmpresa();
   var linhasCliente = camposClienteOrcamento(orc).map(function(campo) {
     return '<p style="margin:3px 0;font-size:13px;color:#1e293b;overflow-wrap:anywhere;"><strong>' +
@@ -5811,6 +6243,7 @@ function montarHTMLOrcamento(orc) {
     '<div class="pdf-total" style="text-align:right;font-size:18px;font-weight:bold;color:#0f172a;padding:10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;">' +
       '<div style="font-size:13px;font-weight:normal;">Subtotal: R$ ' + subtotalOrc.toFixed(2).replace('.', ',') + '</div>' +
       '<div style="font-size:13px;font-weight:normal;color:#b91c1c;">Desconto (' + descontoPercentual.toFixed(2).replace('.', ',') + '%): - R$ ' + descontoValor.toFixed(2).replace('.', ',') + '</div>' +
+      (taxaDeslocamento > 0 ? '<div style="font-size:13px;font-weight:normal;">Taxa de Deslocamento: + R$ ' + taxaDeslocamento.toFixed(2).replace('.', ',') + '</div>' : '') +
       '<div>VALOR TOTAL DO ORÇAMENTO: R$ ' + totalOrc.toFixed(2).replace('.', ',') + '</div>' +
     '</div>' +
     (orc.obs ? '<div class="pdf-box" style="border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;margin-top:15px;background:#f8fafc;"><h3 style="margin:0 0 6px 0;font-size:13px;color:#0f172a;text-transform:uppercase;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Observações e Condições</h3><p style="margin:3px 0;font-size:13px;color:#1e293b;">' + esc(orc.obs) + '</p></div>' : '') +
@@ -6063,16 +6496,22 @@ function criarBlobPDFOffline(orc, fontes) {
   var descontoPercentual = Number(orc.descontoPercentual) || 0;
   var descontoValor = Number(orc.descontoValor);
   if (!isFinite(descontoValor)) descontoValor = Math.round(subtotalOrc * descontoPercentual) / 100;
-  var totalOrc = isFinite(Number(orc.total)) ? Number(orc.total) : subtotalOrc - descontoValor;
-  var alturaTotal = 58;
+  var taxaDeslocamento = Number(orc.taxaDeslocamento) || 0;
+  var totalOrc = isFinite(Number(orc.total)) ? Number(orc.total) : subtotalOrc - descontoValor + taxaDeslocamento;
+  var alturaTotal = taxaDeslocamento > 0 ? 72 : 58;
+  var linhaTotalPDF = taxaDeslocamento > 0 ? 59 : 45;
   if (topoTabela + alturaTotal + 12 > 766) novaPaginaContinua(false);
   retangulo(42, topoTabela + 12, 511, alturaTotal, '0.996 0.953 0.8', '0.96 0.62 0.04', 1.2);
   textoPDF('Subtotal:', 53, topoTabela + 17, 'F1', 9);
   textoDireita('R$ ' + dinheiro(subtotalOrc), 542, topoTabela + 17, 'F1', 9);
   textoPDF('Desconto (' + dinheiro(descontoPercentual) + '%):', 53, topoTabela + 31, 'F1', 9, '0.73 0.11 0.11');
   textoDireita('- R$ ' + dinheiro(descontoValor), 542, topoTabela + 31, 'F1', 9, '0.73 0.11 0.11');
-  textoPDF('VALOR TOTAL DO ORCAMENTO', 53, topoTabela + 45, 'F2', 10);
-  textoDireita('R$ ' + dinheiro(totalOrc), 542, topoTabela + 43, 'F2', 12);
+  if (taxaDeslocamento > 0) {
+    textoPDF('Taxa de Deslocamento:', 53, topoTabela + 45, 'F1', 9);
+    textoDireita('+ R$ ' + dinheiro(taxaDeslocamento), 542, topoTabela + 45, 'F1', 9);
+  }
+  textoPDF('VALOR TOTAL DO ORCAMENTO', 53, topoTabela + linhaTotalPDF, 'F2', 10);
+  textoDireita('R$ ' + dinheiro(totalOrc), 542, topoTabela + linhaTotalPDF - 2, 'F2', 12);
   topoTabela += alturaTotal + 24;
 
   if (orc.obs) {
@@ -6571,7 +7010,7 @@ async function dispararWhatsApp(orc) {
   var modoAgenda = 'calendario';
   function aplicarModoAgenda(modo) {
     modoAgenda = modo;
-    var mostrar = { cardCalAg: modo === 'calendario', cardListaCalAg: modo === 'calendario', cardFormAg: modo === 'dia', cardDiaAg: modo === 'dia', cardListaAg: modo === 'hoje' || modo === 'futuros' || modo === 'historico' };
+    var mostrar = { cardCalAg: modo === 'calendario', cardListaCalAg: modo === 'calendario', alertaAtrasadosAg: modo === 'calendario', cardFormAg: modo === 'dia', cardDiaAg: modo === 'dia', cardListaAg: modo === 'hoje' || modo === 'futuros' || modo === 'historico' };
     Object.keys(mostrar).forEach(function(id) {
       document.getElementById(id).classList.toggle('oculto-ag', !mostrar[id]);
     });
@@ -6621,6 +7060,63 @@ async function dispararWhatsApp(orc) {
     }
     doDia.forEach(function(a) { lista.appendChild(criarCardAgenda(a)); });
   }
+
+  function agendamentosAtrasados() {
+    var agora = new Date();
+    return db.agenda.filter(function(a) {
+      if (a.status !== 'Agendado' && a.status !== 'Em Andamento') return false;
+      var p = (a.data || '').split('-');
+      if (p.length !== 3) return false;
+      var h = (a.hora || '00:00').split(':');
+      return new Date(+p[0], +p[1] - 1, +p[2], +h[0] || 0, +h[1] || 0) < agora;
+    }).sort(function(a, b) { return (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || '')); });
+  }
+
+  function renderAlertaAtrasados() {
+    var caixa = document.getElementById('alertaAtrasadosAg');
+    if (!caixa) return;
+    var atrasados = agendamentosAtrasados();
+    caixa.innerHTML = '';
+    caixa.hidden = false;
+    caixa.classList.toggle('em-dia', !atrasados.length);
+    if (!atrasados.length) {
+      var ok = document.createElement('div');
+      ok.className = 'alerta-titulo';
+      ok.style.marginBottom = '0';
+      ok.textContent = '✅ Você está com sua agenda em dia!';
+      caixa.appendChild(ok);
+      return;
+    }
+    var t = document.createElement('div');
+    t.className = 'alerta-titulo';
+    t.textContent = '⚠️ Você tem ' + atrasados.length + ' agendamento(s) atrasado(s)!';
+    caixa.appendChild(t);
+    atrasados.forEach(function(a) {
+      var p = a.data.split('-');
+      var item = document.createElement('div');
+      item.className = 'alerta-item';
+      var txt = document.createElement('span');
+      txt.textContent = (a.cliente || 'Sem cliente') + ' — ' + (a.titulo || 'Sem título') + ' — ' + p[2] + '/' + p[1] + '/' + p[0] + ' às ' + (a.hora || '--:--');
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Ver atrasado';
+      b.onclick = function(ev) { ev.stopPropagation(); verAgendamentoAtrasado(a.data); };
+      item.appendChild(txt);
+      item.appendChild(b);
+    caixa.appendChild(item);
+    });
+  }
+
+  function verAgendamentoAtrasado(dataISO) {
+    var p = dataISO.split('-');
+    mesCalendarioAgenda = +p[1] - 1;
+    anoCalendarioAgenda = +p[0];
+    if (modoAgenda !== 'calendario') definirVisaoAgenda('calendario');
+    selecionarDiaCalendario(dataISO);
+    document.getElementById('cardListaCalAg').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  setInterval(function() { if (typeof db !== 'undefined' && db && db.agenda) renderAlertaAtrasados(); }, 30000);
 
   function fecharFormularioAgenda() {
     cancelarEdicaoAgenda();
@@ -6852,6 +7348,7 @@ async function dispararWhatsApp(orc) {
     renderCalendarioAgenda();
     renderAgendaDia();
     renderAgendaCalendarioDia();
+    renderAlertaAtrasados();
     var busca = (document.getElementById('bAg').value || '').toLowerCase();
     var lista = document.getElementById('lAg');
     lista.innerHTML = '';
