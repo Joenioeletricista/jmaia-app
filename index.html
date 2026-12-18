@@ -1783,13 +1783,6 @@
       <input type="file" id="fotosDiretasOrdem" accept="image/*" multiple hidden aria-label="Selecionar fotos da ordem" onchange="selecionarFotosDiretasOrdem()">
       <div id="listaOrdensServico"></div>
     </div>
-    <div class="card" id="cardOrdemServico" hidden>
-      <button type="button" id="imprimirOrdemAberta" class="btn-pdf" onclick="imprimirOrdemServicoSelecionada()">🖨️ Imprimir / Salvar em PDF</button>
-      <button type="button" id="enviarOrdemAberta" class="btn-v" onclick="enviarOrdemServicoSelecionada()" hidden>Enviar ao Cliente</button>
-      <button type="button" id="concluirOrdemAberta" class="btn-v" onclick="abrirConclusaoOrdem(ordemServicoSelecionadaId)">Concluir Ordem de Serviço</button>
-      <button type="button" class="btn-bkp" style="width:100%;margin-top:8px;" onclick="fecharOrdemServico()">Fechar</button>
-      <div id="visualizacaoOrdemServico" style="overflow-x:auto;margin-top:12px;"></div>
-    </div>
   </div>
 
   <dialog id="modalConclusaoOS" aria-labelledby="tituloConclusaoOS">
@@ -2288,8 +2281,6 @@
   let avisouFalhaAgendaLocal = false;
   let orcamentosPendentes = {};
   let ordensServicoPendentes = {};
-  let ordemServicoSelecionadaId = null;
-  let gerandoPdfOrdemSelecionada = false;
   let ordemConclusaoId = null;
   let fotosConclusaoSelecionadas = [];
   let fotosConclusaoExistentes = [];
@@ -3410,8 +3401,6 @@ async function salvarAssinaturaEmpresa() {
     if (nome === 'servicos') renderServicos();
     if (nome === 'hist') renderHist();
     if (nome === 'os') {
-      ordemServicoSelecionadaId = null;
-      document.getElementById('cardListaOrdensServico').hidden = false;
       renderOrdensServico();
     }
     if (nome === 'fin') renderFinanceiro();
@@ -6215,47 +6204,36 @@ function addMat() {
     }
   }
 
-  function abrirJanelaDocumentoPDF(titulo) {
-    var janela = null;
-    try {
-      janela = window.open('about:blank', '_blank');
-      if (janela) {
-        janela.opener = null;
-        janela.document.title = titulo + ' - JMAIA';
-        janela.document.body.textContent = 'Gerando PDF. Aguarde...';
-      }
-    } catch (erroJanela) {
-      console.warn('Não foi possível abrir a visualização; o PDF será baixado:', erroJanela);
-      if (janela && !janela.closed) janela.close();
-      janela = null;
+  async function executarGeracaoPDF(botao, gerar) {
+    if (botao && botao.disabled) return;
+    var textoAnterior = botao ? botao.textContent : '';
+    if (botao) {
+      botao.disabled = true;
+      botao.textContent = 'Gerando PDF...';
     }
-    return janela;
+    try {
+      await new Promise(function(resolve) { setTimeout(resolve, 50); });
+      await gerar();
+    } finally {
+      if (botao) {
+        botao.textContent = textoAnterior;
+        botao.disabled = false;
+      }
+    }
   }
 
-  function exibirBlobDocumentoPDF(pdf, janela, nomeArquivo) {
+  function exibirBlobDocumentoPDF(pdf, nomeArquivo) {
     if (!pdf || !pdf.size) throw new Error('O PDF gerado está vazio.');
     var url = URL.createObjectURL(pdf);
     try {
-      var aberta = false;
-      if (janela && !janela.closed) {
-        try {
-          janela.location.href = url;
-          aberta = true;
-        } catch (erroAbertura) {
-          console.warn('Não foi possível abrir o PDF; iniciando download:', erroAbertura);
-          if (!janela.closed) janela.close();
-        }
-      }
-      if (!aberta) {
-        var link = document.createElement('a');
-        link.href = url;
-        link.download = nomeArquivo;
-        document.body.appendChild(link);
-        try {
-          link.click();
-        } finally {
-          link.remove();
-        }
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = nomeArquivo;
+      document.body.appendChild(link);
+      try {
+        link.click();
+      } finally {
+        link.remove();
       }
     } catch (erroDownload) {
       URL.revokeObjectURL(url);
@@ -6268,7 +6246,7 @@ function addMat() {
     return prefixo + '_' + String(numero || 'JMAIA').replace(/[<>:"/\\|?*\x00-\x1F]/g, '_') + '.pdf';
   }
 
-  async function verOrdemServico(id) {
+  async function verOrdemServico(id, botao) {
     var ordem = db.ordensServico.find(function(item) { return item.id === id; });
     if (!ordem) {
       alert('A ordem de serviço não está mais disponível.');
@@ -6278,27 +6256,20 @@ function addMat() {
       alert('Aguarde o salvamento das fotos desta ordem.');
       return;
     }
-    var janela = abrirJanelaDocumentoPDF('Ordem de Serviço');
-    ordemServicoSelecionadaId = id;
-    renderOrdensServico();
-    try {
-      await obterFotosOrdem(ordem, true);
-      var ordemAtual = db.ordensServico.find(function(item) { return item.id === id; });
-      if (!ordemAtual || ordemAtual.fotosDocumentoId !== ordem.fotosDocumentoId) {
-        throw new Error('A ordem ou suas fotos foram alteradas. Tente novamente.');
+    await executarGeracaoPDF(botao, async function() {
+      try {
+        await obterFotosOrdem(ordem, true);
+        var ordemAtual = db.ordensServico.find(function(item) { return item.id === id; });
+        if (!ordemAtual || ordemAtual.fotosDocumentoId !== ordem.fotosDocumentoId) {
+          throw new Error('A ordem ou suas fotos foram alteradas. Tente novamente.');
+        }
+        var pdf = await criarBlobDocumentoPDF(montarHTMLOrdemServico(ordemAtual));
+        exibirBlobDocumentoPDF(pdf, nomeArquivoDocumentoPDF('Ordem_de_Servico', ordemAtual.orcamento.numero || ordemAtual.id));
+      } catch (erro) {
+        console.error('Erro ao gerar PDF da ordem de serviço:', erro);
+        alert('Não foi possível gerar o PDF da ordem: ' + (erro.message || erro));
       }
-      if (ordemServicoSelecionadaId === id) renderOrdensServico();
-      var pdf = await criarBlobDocumentoPDF(montarHTMLOrdemServico(ordemAtual));
-      exibirBlobDocumentoPDF(pdf, janela, nomeArquivoDocumentoPDF('Ordem_de_Servico', ordemAtual.orcamento.numero || ordemAtual.id));
-    } catch (erro) {
-      if (janela && !janela.closed) janela.close();
-      console.error('Erro ao gerar PDF da ordem de serviço:', erro);
-      if (ordemServicoSelecionadaId === id && ordem.fotosDocumentoId &&
-          !Object.prototype.hasOwnProperty.call(fotosOrdensCache, ordem.fotosDocumentoId)) {
-        document.getElementById('visualizacaoOrdemServico').textContent = 'Não foi possível carregar as fotos. Clique em "Ver ordem" para tentar novamente.';
-      }
-      alert('Não foi possível gerar o PDF da ordem: ' + (erro.message || erro));
-    }
+    });
   }
 
   async function criarBlobDocumentoPDF(html) {
@@ -6308,16 +6279,19 @@ function addMat() {
     await carregarFontesOrcamento();
     var larguraCaptura = 718;
     var escalaCaptura = 2;
+    var suporte = document.createElement('div');
+    suporte.style.cssText = 'position:fixed;left:-10000px;top:0;';
+    suporte.setAttribute('aria-hidden', 'true');
     var conteudo = document.createElement('div');
-    conteudo.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + larguraCaptura + 'px;box-sizing:border-box;background:#fff;';
-    conteudo.setAttribute('aria-hidden', 'true');
+    conteudo.style.cssText = 'width:' + larguraCaptura + 'px;box-sizing:border-box;background:#fff;';
     conteudo.innerHTML = html;
     var tituloEmpresa = conteudo.querySelector('.pdf-orcamento .pdf-empresa h1');
     if (tituloEmpresa) {
       tituloEmpresa.style.fontSize = '17px';
       tituloEmpresa.style.whiteSpace = 'nowrap';
     }
-    document.body.appendChild(conteudo);
+    suporte.appendChild(conteudo);
+    document.body.appendChild(suporte);
     try {
       await Promise.all(Array.from(conteudo.querySelectorAll('img')).map(function(imagem) {
         if (imagem.complete) {
@@ -6330,9 +6304,6 @@ function addMat() {
         });
       }));
       if (document.fonts) await document.fonts.ready;
-      conteudo.style.position = '';
-      conteudo.style.left = '';
-      conteudo.style.top = '';
       return await html2pdf().set({
         margin: 10,
         pagebreak: { mode: ['avoid-all', 'css', 'legacy'], avoid: ['.pdf-box h3', '.pdf-table tr', '.pdf-os-fotos-linha', '.pdf-os-foto'] },
@@ -6359,14 +6330,8 @@ function addMat() {
         });
       }).outputPdf('blob');
     } finally {
-      conteudo.remove();
+      suporte.remove();
     }
-  }
-
-  function fecharOrdemServico() {
-    ordemServicoSelecionadaId = null;
-    document.getElementById('cardListaOrdensServico').hidden = false;
-    renderOrdensServico();
   }
 
   function ordemEstaConcluida(ordem) {
@@ -6480,14 +6445,10 @@ function addMat() {
 
   function renderOrdensServico() {
     var lista = document.getElementById('listaOrdensServico');
-    var card = document.getElementById('cardOrdemServico');
-    var visualizacao = document.getElementById('visualizacaoOrdemServico');
     lista.innerHTML = '';
     if (!db.ordensServico.length) {
       lista.innerHTML = '<p>Nenhuma ordem de serviço criada.</p>';
     }
-    var selecionada = db.ordensServico.find(function(ordem) { return ordem.id === ordemServicoSelecionadaId; });
-    if (!selecionada) ordemServicoSelecionadaId = null;
     db.ordensServico.forEach(function(ordem) {
       var item = document.createElement('div');
       item.className = 'item';
@@ -6499,7 +6460,7 @@ function addMat() {
       botao.type = 'button';
       botao.className = 'btn-edit acao-ver-ordem';
       botao.textContent = 'Ver ordem';
-      botao.addEventListener('click', function() { verOrdemServico(ordem.id); });
+      botao.addEventListener('click', function() { verOrdemServico(ordem.id, botao); });
       var adicionar = document.createElement('button');
       adicionar.type = 'button';
       adicionar.className = 'btn-edit acao-foto-ordem';
@@ -6521,6 +6482,12 @@ function addMat() {
       acoes.appendChild(adicionar);
       acoes.appendChild(concluir);
       if (ordemEstaConcluida(ordem)) {
+        var enviar = document.createElement('button');
+        enviar.type = 'button';
+        enviar.className = 'btn-edit';
+        enviar.textContent = 'Enviar ao Cliente';
+        enviar.addEventListener('click', function() { enviarOrdemServico(ordem.id); });
+        acoes.appendChild(enviar);
         var status = document.createElement('div');
         status.textContent = 'Concluída';
         info.appendChild(status);
@@ -6529,50 +6496,10 @@ function addMat() {
       item.appendChild(acoes);
       lista.appendChild(item);
     });
-    var concluida = !!selecionada && ordemEstaConcluida(selecionada);
-    var aguardandoFotos = !!selecionada && !!selecionada.fotosDocumentoId &&
-      !Object.prototype.hasOwnProperty.call(fotosOrdensCache, selecionada.fotosDocumentoId);
-    visualizacao.innerHTML = selecionada ? (aguardandoFotos ? 'Carregando fotos da ordem...' : montarHTMLOrdemServico(selecionada)) : '';
-    card.hidden = !selecionada;
-    document.getElementById('concluirOrdemAberta').hidden = concluida;
-    document.getElementById('enviarOrdemAberta').hidden = !concluida;
-    document.getElementById('enviarOrdemAberta').disabled = aguardandoFotos;
-    document.getElementById('imprimirOrdemAberta').disabled = aguardandoFotos || gerandoPdfOrdemSelecionada;
   }
 
-  async function imprimirOrdemServicoSelecionada() {
-    var ordem = db.ordensServico.find(function(item) { return item.id === ordemServicoSelecionadaId; });
-    if (!ordem) {
-      alert('A ordem de serviço não está mais disponível.');
-      return;
-    }
-    if (gerandoPdfOrdemSelecionada) return;
-    if (fotosOrdensEmProcessamento.has(String(ordem.id))) {
-      alert('Aguarde o salvamento das fotos desta ordem.');
-      return;
-    }
-    gerandoPdfOrdemSelecionada = true;
-    document.getElementById('imprimirOrdemAberta').disabled = true;
-    try {
-      await obterFotosOrdem(ordem, navigator.onLine && !!firestoreDB);
-      var ordemAtual = db.ordensServico.find(function(item) { return item.id === ordem.id; });
-      if (!ordemAtual || ordemAtual.fotosDocumentoId !== ordem.fotosDocumentoId) {
-        throw new Error('A ordem ou suas fotos foram alteradas. Tente novamente.');
-      }
-      if (ordemServicoSelecionadaId === ordem.id) renderOrdensServico();
-      var pdf = await criarBlobDocumentoPDF(montarHTMLOrdemServico(ordemAtual));
-      exibirBlobDocumentoPDF(pdf, null, nomeArquivoDocumentoPDF('Ordem_de_Servico', ordemAtual.orcamento.numero || ordemAtual.id));
-    } catch (erro) {
-      console.error('Erro ao gerar PDF da ordem de serviço:', erro);
-      alert('Não foi possível gerar o PDF da ordem: ' + (erro.message || erro));
-    } finally {
-      gerandoPdfOrdemSelecionada = false;
-      renderOrdensServico();
-    }
-  }
-
-  function enviarOrdemServicoSelecionada() {
-    var ordem = db.ordensServico.find(function(item) { return item.id === ordemServicoSelecionadaId; });
+  function enviarOrdemServico(id) {
+    var ordem = db.ordensServico.find(function(item) { return item.id === id; });
     if (!ordem) {
       alert('A ordem de serviço não está mais disponível.');
       return;
@@ -6894,8 +6821,6 @@ function addMat() {
       db.financeiro = dadosConcluidos.financeiro;
       fotosOrdensCache[fotosDocumentoId] = dadosConcluidos.fotos;
       assinaturasOrdensCache[fotosDocumentoId] = dadosConcluidos.assinatura;
-      ordemServicoSelecionadaId = ordem.id;
-      document.getElementById('cardListaOrdensServico').hidden = true;
       salvarOrcamentosLocais(db.orcamentos, orcamentosPendentes);
       renderOrdensServico();
       renderHist();
@@ -7284,10 +7209,10 @@ function addMat() {
         '<option value="Perdido"' + (o.etapa === 'Perdido' ? ' selected' : '') + '>🔴 Perdido</option>' +
         '</select></div></div>' +
         '<div class="acoes-cli">' +
-        '<button type="button" class="btn-edit" style="background:#2563eb;" onclick="gerarPDFPorId(' + o.id + ')">📄 Ver PDF</button>' +
+        '<button type="button" class="btn-edit" style="background:#2563eb;" onclick="gerarPDFPorId(' + o.id + ', this)">📄 Ver PDF</button>' +
         '<button type="button" class="btn-edit" style="background:#16a34a;" onclick="enviarWhatsAppPorId(' + o.id + ')">📲 WhatsApp</button>' +
         '<button type="button" class="btn-edit" style="background:#0d9488;" onclick="baixarEstoqueHist(' + o.id + ')">📦 Baixar Est.</button>' +
-        (o.etapa === 'Concluído' ? '<button type="button" class="btn-edit" style="background:#047857;" onclick="finalizarOrcamentoComEntrada(' + o.id + ')">' + (movimentacaoExisteOrcamento(o.id) ? '🧾 Ver Recibo' : '💰 Entrada + Recibo') + '</button>' : '') +
+        (o.etapa === 'Concluído' ? '<button type="button" class="btn-edit recibo-hist" data-orcamento-id="' + o.id + '" style="background:#047857;" onclick="finalizarOrcamentoComEntrada(' + o.id + ', this)">' + (movimentacaoExisteOrcamento(o.id) ? '🧾 Ver Recibo' : '💰 Entrada + Recibo') + '</button>' : '') +
         '<button type="button" class="btn-edit" onclick="editarOrcHist(' + o.id + ')">✏️ Editar</button>' +
         '<button type="button" class="btn-del" onclick="excluirOrcHist(' + o.id + ')">🗑️ Excluir</button>' +
         '</div>';
@@ -7401,12 +7326,16 @@ function addMat() {
     return movimentacao;
   }
 
-  async function finalizarOrcamentoComEntrada(id) {
+  async function finalizarOrcamentoComEntrada(id, botao) {
     var orc = db.orcamentos.find(function(o) { return o.id === id; });
     if (!orc) return;
     var entradaRegistrada = movimentacaoOrcamento(id);
     if (entradaRegistrada && Number(entradaRegistrada.valor) !== Number(orc.total)) {
       alert('O total do orçamento difere da entrada já registrada no Financeiro. Corrija a divergência antes de concluir.');
+      return;
+    }
+    if (entradaRegistrada) {
+      await gerarReciboPorId(id, undefined, botao);
       return;
     }
     var pagamento = null;
@@ -7429,7 +7358,7 @@ function addMat() {
     salvarDB();
     renderFinanceiro();
     renderHist();
-    gerarReciboPorId(id);
+    await gerarReciboPorId(id, undefined, document.querySelector('.recibo-hist[data-orcamento-id="' + id + '"]'));
   }
 
   function adicionarMovimentacao() {
@@ -7585,7 +7514,7 @@ function addMat() {
         var acoes = div.querySelector('.acoes-lista');
         acoes.insertBefore(editar, acoes.firstChild);
         if (m.orcamentoId) {
-          div.querySelector('.recibo-fin').addEventListener('click', function() { gerarReciboPorId(m.orcamentoId, m.id); });
+          div.querySelector('.recibo-fin').addEventListener('click', function() { gerarReciboPorId(m.orcamentoId, m.id, this); });
           div.querySelector('.enviar-recibo-fin').addEventListener('click', function() { enviarReciboWhatsAppPorId(m.orcamentoId, m.id); });
         }
       }
@@ -7607,21 +7536,21 @@ function addMat() {
     imprimirDocumentoPDF(prepararDocumentoOrcAtual(dados));
   }
 
-  async function gerarPDFPorId(id) {
+  async function gerarPDFPorId(id, botao) {
     var orc = db.orcamentos.find(function(o) { return o.id === id; });
     if (!orc) {
       alert('O orçamento não está mais disponível.');
       return;
     }
-    var janela = abrirJanelaDocumentoPDF('Orçamento');
-    try {
-      var pdf = await criarBlobDocumentoPDF(montarHTMLOrcamento(orc, false));
-      exibirBlobDocumentoPDF(pdf, janela, nomeArquivoDocumentoPDF('Orcamento', orc.numero || orc.id));
-    } catch (erro) {
-      if (janela && !janela.closed) janela.close();
-      console.error('Erro ao gerar PDF do orçamento:', erro);
-      alert('Não foi possível gerar o PDF do orçamento: ' + (erro.message || erro));
-    }
+    await executarGeracaoPDF(botao, async function() {
+      try {
+        var pdf = await criarBlobDocumentoPDF(montarHTMLOrcamento(orc, false));
+        exibirBlobDocumentoPDF(pdf, nomeArquivoDocumentoPDF('Orcamento', orc.numero || orc.id));
+      } catch (erro) {
+        console.error('Erro ao gerar PDF do orçamento:', erro);
+        alert('Não foi possível gerar o PDF do orçamento: ' + (erro.message || erro));
+      }
+    });
   }
 
   async function prepararRecibo(id, movimentacaoId) {
@@ -7744,21 +7673,18 @@ function addMat() {
     );
   }
 
-  async function gerarReciboPorId(id, movimentacaoId) {
-    var janela = abrirJanelaDocumentoPDF('Recibo de Pagamento');
-    try {
-      var recibo = await prepararRecibo(id, movimentacaoId);
-      if (!recibo) {
-        if (janela && !janela.closed) janela.close();
-        return;
+  async function gerarReciboPorId(id, movimentacaoId, botao) {
+    await executarGeracaoPDF(botao, async function() {
+      try {
+        var recibo = await prepararRecibo(id, movimentacaoId);
+        if (!recibo) return;
+        var pdf = criarBlobReciboPDF(recibo.orcamento, recibo.movimentacao);
+        exibirBlobDocumentoPDF(pdf, nomeArquivoDocumentoPDF('Recibo', recibo.orcamento.numero || recibo.orcamento.id));
+      } catch (erro) {
+        console.error('Erro ao gerar recibo:', erro);
+        alert('Não foi possível gerar o recibo: ' + (erro.message || erro));
       }
-      var pdf = criarBlobReciboPDF(recibo.orcamento, recibo.movimentacao);
-      exibirBlobDocumentoPDF(pdf, janela, nomeArquivoDocumentoPDF('Recibo', recibo.orcamento.numero || recibo.orcamento.id));
-    } catch (erro) {
-      if (janela && !janela.closed) janela.close();
-      console.error('Erro ao gerar recibo:', erro);
-      alert('Não foi possível gerar o recibo: ' + (erro.message || erro));
-    }
+    });
   }
 
   function toggleReciboAvulso() {
