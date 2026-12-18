@@ -6306,8 +6306,10 @@ function addMat() {
       throw new Error('A biblioteca de PDF não foi carregada. Verifique a conexão e tente novamente.');
     }
     await carregarFontesOrcamento();
+    var larguraCaptura = 718;
+    var escalaCaptura = 2;
     var conteudo = document.createElement('div');
-    conteudo.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;';
+    conteudo.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + larguraCaptura + 'px;box-sizing:border-box;background:#fff;';
     conteudo.setAttribute('aria-hidden', 'true');
     conteudo.innerHTML = html;
     var tituloEmpresa = conteudo.querySelector('.pdf-orcamento .pdf-empresa h1');
@@ -6332,11 +6334,30 @@ function addMat() {
       conteudo.style.left = '';
       conteudo.style.top = '';
       return await html2pdf().set({
-        margin: 0,
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['.pdf-box h3', '.pdf-table tr', '.pdf-os-fotos-linha'] },
-        html2canvas: { scale: 2, width: 794, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: Math.max(1024, document.documentElement.clientWidth) },
+        margin: 10,
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'], avoid: ['.pdf-box h3', '.pdf-table tr', '.pdf-os-fotos-linha', '.pdf-os-foto'] },
+        html2canvas: { scale: escalaCaptura, width: larguraCaptura, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: Math.max(1024, document.documentElement.clientWidth) },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      }).from(conteudo).outputPdf('blob');
+      }).from(conteudo).toContainer().then(function() {
+        var container = this.prop.container;
+        container.style.left = '0';
+        container.style.right = 'auto';
+        container.style.margin = '0';
+        // A paginação do plugin arredonda a altura de modo diferente do recorte do canvas.
+        var alturaPagina = Math.floor(larguraCaptura * escalaCaptura * this.prop.pageSize.inner.ratio) / escalaCaptura;
+        var topoContainer = container.getBoundingClientRect().top;
+        container.querySelectorAll('.pdf-os-fotos-linha').forEach(function(linha) {
+          var retangulo = linha.getBoundingClientRect();
+          var inicio = retangulo.top - topoContainer;
+          var fim = retangulo.bottom - topoContainer;
+          var pagina = Math.floor((inicio + 0.001) / alturaPagina);
+          if (Math.floor((fim - 0.001) / alturaPagina) > pagina) {
+            var espaco = document.createElement('div');
+            espaco.style.height = ((pagina + 1) * alturaPagina - inicio + 2) + 'px';
+            linha.parentNode.insertBefore(espaco, linha);
+          }
+        });
+      }).outputPdf('blob');
     } finally {
       conteudo.remove();
     }
@@ -6381,7 +6402,8 @@ function addMat() {
           secao.appendChild(linhaFotos);
         }
         var item = document.createElement('div');
-        item.style.cssText = 'flex:0 0 49%;width:49%;';
+        item.className = 'pdf-os-foto';
+        item.style.cssText = 'flex:0 0 49%;width:49%;break-inside:avoid;page-break-inside:avoid;';
         var imagem = document.createElement('img');
         imagem.src = foto.dataUrl;
         imagem.alt = 'Foto ' + (indice + 1);
