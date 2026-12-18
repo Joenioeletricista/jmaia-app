@@ -2289,12 +2289,12 @@
   let orcamentosPendentes = {};
   let ordensServicoPendentes = {};
   let ordemServicoSelecionadaId = null;
+  let gerandoPdfOrdemSelecionada = false;
   let ordemConclusaoId = null;
   let fotosConclusaoSelecionadas = [];
   let fotosConclusaoExistentes = [];
   let fotosConclusaoOriginais = [];
   let fotosConclusaoCarregadas = false;
-  let urlsPreviaConclusao = [];
   let versaoConclusao = 0;
   let fotosOrdensCache = {};
   let assinaturasOrdensCache = {};
@@ -3952,39 +3952,47 @@ async function salvarAssinaturaEmpresa() {
 
   function comprimirImagem(arquivo, tamanhoMaximo, limiteCaracteres) {
     return new Promise(function(resolve, reject) {
-      var leitor = new FileReader();
-      leitor.onload = function(evento) {
-        var imagem = new Image();
-        imagem.onload = function() {
-          try {
-            var largura = imagem.naturalWidth;
-            var altura = imagem.naturalHeight;
-            if (!largura || !altura) throw new Error('Imagem sem dimensões válidas');
-            var fator = Math.min(1, tamanhoMaximo / Math.max(largura, altura));
-            var canvas = document.createElement('canvas');
-            canvas.width = Math.max(1, Math.round(largura * fator));
-            canvas.height = Math.max(1, Math.round(altura * fator));
-            var contexto = canvas.getContext('2d');
-            if (!contexto) throw new Error('Canvas indisponível');
-            var resultado;
-            do {
-              contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
-              resultado = canvas.toDataURL('image/jpeg', 0.7);
-              if (!limiteCaracteres || resultado.length <= limiteCaracteres) break;
-              if (Math.max(canvas.width, canvas.height) <= 160) throw new Error('Não foi possível comprimir a imagem suficientemente.');
-              canvas.width = Math.max(1, Math.round(canvas.width * 0.8));
-              canvas.height = Math.max(1, Math.round(canvas.height * 0.8));
-            } while (true);
-            resolve(resultado);
-          } catch (erro) {
-            reject(erro);
-          }
-        };
-        imagem.onerror = function() { reject(new Error('Imagem inválida')); };
-        imagem.src = evento.target.result;
+      var url = URL.createObjectURL(arquivo);
+      var imagem = new Image();
+      imagem.onload = function() {
+        try {
+          var largura = imagem.naturalWidth;
+          var altura = imagem.naturalHeight;
+          if (!largura || !altura) throw new Error('Imagem sem dimensões válidas');
+          var fator = Math.min(1, tamanhoMaximo / Math.max(largura, altura));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(largura * fator));
+          canvas.height = Math.max(1, Math.round(altura * fator));
+          var contexto = canvas.getContext('2d');
+          if (!contexto) throw new Error('Canvas indisponível');
+          var resultado;
+          do {
+            contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+            resultado = canvas.toDataURL('image/jpeg', 0.7);
+            if (!/^data:image\/jpeg;base64,/i.test(resultado)) throw new Error('O navegador não conseguiu converter a imagem para JPEG.');
+            if (!limiteCaracteres || resultado.length <= limiteCaracteres) break;
+            if (Math.max(canvas.width, canvas.height) <= 160) throw new Error('Não foi possível comprimir a imagem suficientemente.');
+            canvas.width = Math.max(1, Math.round(canvas.width * 0.8));
+            canvas.height = Math.max(1, Math.round(canvas.height * 0.8));
+          } while (true);
+          resolve(resultado);
+        } catch (erro) {
+          reject(erro);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
       };
-      leitor.onerror = function() { reject(new Error('Não foi possível ler o arquivo')); };
-      leitor.readAsDataURL(arquivo);
+      imagem.onerror = function() {
+        URL.revokeObjectURL(url);
+        reject(new Error('Não foi possível abrir a imagem. Se necessário, selecione uma foto JPEG ou PNG.'));
+      };
+      imagem.src = url;
+    });
+  }
+
+  function comprimirFotoOrdem(arquivo) {
+    return comprimirImagem(arquivo, 1000, 50000).then(function(dataUrl) {
+      return { nome: arquivo.name, tipo: 'image/jpeg', dataUrl: dataUrl };
     });
   }
 
@@ -6090,25 +6098,32 @@ function addMat() {
     return dados.fotos;
   }
 
-  function selecionarFotosDiretasOrdem() {
+  async function selecionarFotosDiretasOrdem() {
     var campo = document.getElementById('fotosDiretasOrdem');
     var arquivos = Array.from(campo.files || []);
     var id = ordemFotosSelecaoId;
-    campo.value = '';
     ordemFotosSelecaoId = null;
     if (!arquivos.length) return;
     if (id === null) {
+      campo.value = '';
       alert('Não foi possível identificar a ordem das fotos. Selecione-as novamente.');
       return;
     }
-    adicionarFotosOrdem(id, arquivos);
+    campo.disabled = true;
+    try {
+      await adicionarFotosOrdem(id, arquivos);
+    } finally {
+      campo.value = '';
+      campo.disabled = false;
+      renderOrdensServico();
+    }
   }
 
   async function adicionarFotosOrdem(id, arquivos) {
     if (!arquivos.length) return;
-    if (arquivos.some(function(arquivo) { return !arquivo.type.startsWith('image/'); })) {
+    if (arquivos.some(function(arquivo) { return arquivo.type && !arquivo.type.startsWith('image/'); })) {
       alert('Selecione somente arquivos de imagem.');
-      arquivos = arquivos.filter(function(arquivo) { return arquivo.type.startsWith('image/'); });
+      arquivos = arquivos.filter(function(arquivo) { return !arquivo.type || arquivo.type.startsWith('image/'); });
     }
     if (!arquivos.length) return;
     if (!firestoreDB || !firestoreSistemaRef || !navigator.onLine) {
@@ -6141,9 +6156,7 @@ function addMat() {
       }
       var novasFotos = [];
       for (var i = 0; i < arquivos.length; i++) {
-        var arquivo = arquivos[i];
-        var dataUrl = await comprimirImagem(arquivo, 1024, 50000);
-        novasFotos.push({ nome: arquivo.name, tipo: 'image/jpeg', dataUrl: dataUrl });
+        novasFotos.push(await comprimirFotoOrdem(arquivos[i]));
       }
       if (firestoreSalvando || sincronizandoOrcamentosPendentes || Object.keys(orcamentosPendentes).length || Object.keys(ordensServicoPendentes).length) {
         throw new Error('Aguarde a sincronização dos orçamentos e ordens e tente novamente.');
@@ -6294,9 +6307,14 @@ function addMat() {
     }
     await carregarFontesOrcamento();
     var conteudo = document.createElement('div');
-    conteudo.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;background:#fff;';
+    conteudo.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;';
     conteudo.setAttribute('aria-hidden', 'true');
     conteudo.innerHTML = html;
+    var tituloEmpresa = conteudo.querySelector('.pdf-orcamento .pdf-empresa h1');
+    if (tituloEmpresa) {
+      tituloEmpresa.style.fontSize = '17px';
+      tituloEmpresa.style.whiteSpace = 'nowrap';
+    }
     document.body.appendChild(conteudo);
     try {
       await Promise.all(Array.from(conteudo.querySelectorAll('img')).map(function(imagem) {
@@ -6313,11 +6331,10 @@ function addMat() {
       conteudo.style.position = '';
       conteudo.style.left = '';
       conteudo.style.top = '';
-      conteudo.style.width = '';
       return await html2pdf().set({
         margin: 0,
         pagebreak: { mode: ['css', 'legacy'], avoid: ['.pdf-box h3', '.pdf-table tr', '.pdf-os-fotos-linha'] },
-        html2canvas: { scale: 2, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: Math.max(1024, document.documentElement.clientWidth) },
+        html2canvas: { scale: 2, width: 794, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: Math.max(1024, document.documentElement.clientWidth) },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
       }).from(conteudo).outputPdf('blob');
     } finally {
@@ -6474,7 +6491,8 @@ function addMat() {
       concluir.className = 'btn-edit acao-concluir-ordem';
       concluir.textContent = 'Concluir Ordem de Serviço';
       concluir.addEventListener('click', function() { abrirConclusaoOrdem(ordem.id); });
-      adicionar.disabled = concluir.disabled = fotosOrdensEmProcessamento.has(String(ordem.id));
+      adicionar.disabled = document.getElementById('fotosDiretasOrdem').disabled || fotosOrdensEmProcessamento.has(String(ordem.id));
+      concluir.disabled = fotosOrdensEmProcessamento.has(String(ordem.id));
       var acoes = document.createElement('div');
       acoes.className = 'acoes-cli acoes-ordem';
       acoes.appendChild(botao);
@@ -6497,7 +6515,7 @@ function addMat() {
     document.getElementById('concluirOrdemAberta').hidden = concluida;
     document.getElementById('enviarOrdemAberta').hidden = !concluida;
     document.getElementById('enviarOrdemAberta').disabled = aguardandoFotos;
-    document.getElementById('imprimirOrdemAberta').disabled = aguardandoFotos;
+    document.getElementById('imprimirOrdemAberta').disabled = aguardandoFotos || gerandoPdfOrdemSelecionada;
   }
 
   async function imprimirOrdemServicoSelecionada() {
@@ -6506,29 +6524,28 @@ function addMat() {
       alert('A ordem de serviço não está mais disponível.');
       return;
     }
-    if (ordem.fotosDocumentoId && !Object.prototype.hasOwnProperty.call(fotosOrdensCache, ordem.fotosDocumentoId)) {
-      alert('Aguarde o carregamento das fotos antes de imprimir.');
+    if (gerandoPdfOrdemSelecionada) return;
+    if (fotosOrdensEmProcessamento.has(String(ordem.id))) {
+      alert('Aguarde o salvamento das fotos desta ordem.');
       return;
     }
+    gerandoPdfOrdemSelecionada = true;
+    document.getElementById('imprimirOrdemAberta').disabled = true;
     try {
-      await carregarFontesOrcamento();
-      var area = document.getElementById('areaImpressao');
-      area.innerHTML = montarHTMLOrdemServico(ordem);
-      await Promise.all(Array.from(area.querySelectorAll('img')).map(function(imagem) {
-        if (imagem.complete) {
-          if (!imagem.naturalWidth) throw new Error('Não foi possível carregar uma imagem da ordem.');
-          return Promise.resolve();
-        }
-        return new Promise(function(resolve, reject) {
-          imagem.addEventListener('load', resolve, { once: true });
-          imagem.addEventListener('error', function() { reject(new Error('Não foi possível carregar uma imagem da ordem.')); }, { once: true });
-        });
-      }));
-      if (document.fonts) await document.fonts.ready;
-      window.print();
+      await obterFotosOrdem(ordem, navigator.onLine && !!firestoreDB);
+      var ordemAtual = db.ordensServico.find(function(item) { return item.id === ordem.id; });
+      if (!ordemAtual || ordemAtual.fotosDocumentoId !== ordem.fotosDocumentoId) {
+        throw new Error('A ordem ou suas fotos foram alteradas. Tente novamente.');
+      }
+      if (ordemServicoSelecionadaId === ordem.id) renderOrdensServico();
+      var pdf = await criarBlobDocumentoPDF(montarHTMLOrdemServico(ordemAtual));
+      exibirBlobDocumentoPDF(pdf, null, nomeArquivoDocumentoPDF('Ordem_de_Servico', ordemAtual.orcamento.numero || ordemAtual.id));
     } catch (erro) {
-      console.error('Erro ao imprimir ordem de serviço:', erro);
-      alert('Não foi possível preparar a impressão da ordem: ' + (erro.message || erro));
+      console.error('Erro ao gerar PDF da ordem de serviço:', erro);
+      alert('Não foi possível gerar o PDF da ordem: ' + (erro.message || erro));
+    } finally {
+      gerandoPdfOrdemSelecionada = false;
+      renderOrdensServico();
     }
   }
 
@@ -6618,15 +6635,11 @@ function addMat() {
   }
 
   function renderPreviaFotosConclusaoOS() {
-    urlsPreviaConclusao.forEach(function(url) { URL.revokeObjectURL(url); });
-    urlsPreviaConclusao = [];
     var grade = document.getElementById('previaFotosConclusaoOS');
     grade.replaceChildren();
     var fontes = fotosConclusaoExistentes.map(function(foto) { return foto.dataUrl; });
-    fotosConclusaoSelecionadas.forEach(function(arquivo) {
-      var url = URL.createObjectURL(arquivo);
-      urlsPreviaConclusao.push(url);
-      fontes.push(url);
+    fotosConclusaoSelecionadas.forEach(function(foto) {
+      fontes.push(foto.dataUrl);
     });
     fontes.forEach(function(fonte, indice) {
       var item = document.createElement('div');
@@ -6662,21 +6675,51 @@ function addMat() {
     document.getElementById('fotosConclusaoOS').click();
   }
 
-  function selecionarFotosConclusaoOS() {
+  async function selecionarFotosConclusaoOS() {
     var campo = document.getElementById('fotosConclusaoOS');
     var arquivos = Array.from(campo.files || []);
-    campo.value = '';
-    if (arquivos.some(function(arquivo) { return !arquivo.type.startsWith('image/'); })) {
+    if (!arquivos.length) return;
+    if (arquivos.some(function(arquivo) { return arquivo.type && !arquivo.type.startsWith('image/'); })) {
       alert('Selecione somente arquivos de imagem.');
-      arquivos = arquivos.filter(function(arquivo) { return arquivo.type.startsWith('image/'); });
+      arquivos = arquivos.filter(function(arquivo) { return !arquivo.type || arquivo.type.startsWith('image/'); });
     }
     var vagas = 10 - fotosConclusaoExistentes.length - fotosConclusaoSelecionadas.length;
     if (arquivos.length > vagas) {
       alert('O limite é de 10 fotos, incluindo as já salvas. Somente as vagas disponíveis serão adicionadas.');
       arquivos = arquivos.slice(0, vagas);
     }
-    fotosConclusaoSelecionadas = fotosConclusaoSelecionadas.concat(arquivos);
-    renderPreviaFotosConclusaoOS();
+    if (!arquivos.length) {
+      campo.value = '';
+      return;
+    }
+    var versao = versaoConclusao;
+    var modal = document.getElementById('modalConclusaoOS');
+    var confirmar = document.getElementById('confirmarConclusaoOS');
+    var adicionar = document.getElementById('adicionarFotoConclusaoOS');
+    var cancelar = document.getElementById('cancelarConclusaoOS');
+    campo.disabled = confirmar.disabled = adicionar.disabled = cancelar.disabled = true;
+    document.querySelectorAll('#previaFotosConclusaoOS button').forEach(function(botao) { botao.disabled = true; });
+    document.getElementById('quantidadeFotosConclusaoOS').textContent = 'Processando fotos...';
+    try {
+      var fotos = [];
+      for (var i = 0; i < arquivos.length; i++) {
+        fotos.push(await comprimirFotoOrdem(arquivos[i]));
+      }
+      if (versao !== versaoConclusao || !modal.open) return;
+      fotosConclusaoSelecionadas = fotosConclusaoSelecionadas.concat(fotos);
+      renderPreviaFotosConclusaoOS();
+    } catch (erro) {
+      if (versao !== versaoConclusao || !modal.open) return;
+      console.error('Erro ao processar fotos para conclusão:', erro);
+      alert('Não foi possível processar as fotos: ' + (erro.message || erro));
+      renderPreviaFotosConclusaoOS();
+    } finally {
+      if (versao === versaoConclusao && modal.open) {
+        campo.value = '';
+        campo.disabled = confirmar.disabled = adicionar.disabled = cancelar.disabled = false;
+        document.querySelectorAll('#previaFotosConclusaoOS button').forEach(function(botao) { botao.disabled = false; });
+      }
+    }
   }
 
   async function confirmarConclusaoOrdem() {
@@ -6740,14 +6783,7 @@ function addMat() {
     botoesRemover.forEach(function(item) { item.disabled = true; });
     var concluido = false;
     try {
-      var arquivos = fotosConclusaoSelecionadas.slice();
-      var fotos = [];
-      for (var i = 0; i < arquivos.length; i++) {
-        var arquivo = arquivos[i];
-        if (!arquivo.type.startsWith('image/')) throw new Error('Selecione somente arquivos de imagem.');
-        var dataUrl = await comprimirImagem(arquivo, 1024, 50000);
-        fotos.push({ nome: arquivo.name, tipo: 'image/jpeg', dataUrl: dataUrl });
-      }
+      var fotos = fotosConclusaoSelecionadas.slice();
       if (firestoreSalvando || sincronizandoOrcamentosPendentes || Object.keys(orcamentosPendentes).length || Object.keys(ordensServicoPendentes).length) {
         throw new Error('Aguarde a sincronização dos orçamentos e tente novamente.');
       }
@@ -6865,8 +6901,6 @@ function addMat() {
   });
   document.getElementById('modalConclusaoOS').addEventListener('close', function() {
     versaoConclusao++;
-    urlsPreviaConclusao.forEach(function(url) { URL.revokeObjectURL(url); });
-    urlsPreviaConclusao = [];
   });
 
   function mostrarRelatorioOrdem(relatorio) {
